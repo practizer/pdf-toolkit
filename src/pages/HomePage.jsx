@@ -1,0 +1,152 @@
+import { Link } from 'react-router-dom';
+import { Search, ShieldCheck, Zap, Lock, Sparkles } from 'lucide-react';
+import { CATEGORIES, TOOLS } from '../config/tools';
+import ToolCard from '../components/ToolCard';
+import SEOHead from '../components/SEOHead';
+
+export default function HomePage({ onOpenSearch }) {
+  const popularShortcuts = [
+    { name: 'Merge PDF', slug: 'merge-pdf' },
+    { name: 'Split PDF', slug: 'split-pdf' },
+    { name: 'Compress PDF', slug: 'compress-pdf' },
+    { name: 'PDF to JPG', slug: 'pdf-to-jpg' },
+    { name: 'JPG to PDF', slug: 'jpg-to-pdf' },
+    { name: 'Sign PDF', slug: 'sign-pdf' },
+    { name: 'PDF to Word', slug: 'pdf-to-word' }
+  ];
+
+  const websiteSchema = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "PDF Toolkit",
+    "url": "https://pdf-toolkit.bitsathy.in",
+    "description": "Free online PDF tools to merge, split, compress, convert, edit and organize PDF files. Secure browser-based processing. No uploads, registration or installation required.",
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "https://pdf-toolkit.bitsathy.in/?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    }
+  };
+
+  const appSchema = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "PDF Toolkit",
+    "url": "https://pdf-toolkit.bitsathy.in",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "All modern web browsers",
+    "browserRequirements": "Requires JavaScript and WebAssembly support",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  };
+
+  return (
+    <div className="home-page animate-fade-in">
+      <SEOHead 
+        title="Free Online PDF Tools – Merge, Split, Compress & Convert PDF | PDF Toolkit"
+        description="Free online PDF tools to merge, split, compress, convert, edit and organize PDF files. Secure browser-based processing. No uploads, registration or installation required."
+        canonicalUrl="https://pdf-toolkit.bitsathy.in/"
+        jsonLd={{ "@graph": [websiteSchema, appSchema] }}
+      />
+
+      {/* Hero Section */}
+      <section className="hero-section">
+        <div className="site-container">
+          <div className="hero-privacy-badge-container">
+            <span className="badge badge-privacy">
+              <ShieldCheck size={14} />
+              100% Client-Side Processing &bull; Your files stay on your device
+            </span>
+          </div>
+
+          <h1 className="hero-title">
+            Every PDF tool you need. Right in your browser.
+          </h1>
+
+          <p className="hero-description">
+            Merge, split, compress, convert, and edit PDFs for free. Your files stay on your device. No uploads. No account required.
+          </p>
+
+          <div className="hero-search-wrapper">
+            <div 
+              className="hero-search-bar"
+              onClick={onOpenSearch}
+              role="button"
+              tabIndex={0}
+              aria-label="Search all 31 PDF tools"
+              onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onOpenSearch()}
+            >
+              <Search size={18} color="var(--text-muted)" />
+              <span>Search any tool (e.g., "combine pdf", "reduce size", "extract text")...</span>
+              <kbd className="search-shortcut-key">/</kbd>
+            </div>
+          </div>
+
+          <div className="hero-shortcuts">
+            <span className="hero-shortcut-label">Popular:</span>
+            {popularShortcuts.map(item => (
+              <Link key={item.slug} to={`/${item.slug}`} className="hero-shortcut-pill">
+                {item.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* All Tools Section */}
+      <main className="tools-section">
+        <div className="site-container">
+          {CATEGORIES.map(category => {
+            const categoryTools = TOOLS.filter(t => t.categoryId === category.id);
+            if (categoryTools.length === 0) return null;
+
+            return (
+              <section key={category.id} id={category.id} className="tools-category-block">
+                <header className="category-header">
+                  <h2 className="category-title">{category.name}</h2>
+                  <p className="category-desc">{category.description}</p>
+                </header>
+
+                <div className="tool-grid">
+                  {categoryTools.map(tool => (
+                    <ToolCard key={tool.slug} tool={tool} />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </main>
+
+      {/* Supporting Privacy & Technical Architecture Section */}
+      <section className="home-architecture-section">
+        <div className="site-container">
+          <div className="card architecture-card">
+            <div className="architecture-grid">
+              <div className="arch-feature">
+                <div className="arch-icon"><Lock size={20} /></div>
+                <h3>Zero Server Uploads</h3>
+                <p>Documents are processed entirely inside browser memory using WebAssembly and client-side JavaScript. No file is ever transmitted over the network.</p>
+              </div>
+
+              <div className="arch-feature">
+                <div className="arch-icon"><Zap size={20} /></div>
+                <h3>Instant Local Execution</h3>
+                <p>No waiting in server queues or uploading heavy files. Operations execute directly on your CPU with zero bandwidth consumption.</p>
+              </div>
+
+              <div className="arch-feature">
+                <div className="arch-icon"><Sparkles size={20} /></div>
+                <h3>Completely Free &amp; Open</h3>
+                <p>No paywalls, hidden limits, or mandatory registrations. Designed for maximum utility, speed, and privacy.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
