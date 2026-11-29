@@ -68,7 +68,6 @@ export default function ToolPage() {
   const [rangeInput, setRangeInput] = useState('');
   const [rotateAngle, setRotateAngle] = useState(90);
   const [duplicateCount] = useState(1);
-  const [compressLevel, setCompressLevel] = useState('recommended');
   const [imgMargin, setImgMargin] = useState(20);
   const [imgOrientation, setImgOrientation] = useState('auto');
   const [imageDpi] = useState(2.0); // 150-300 dpi
@@ -539,7 +538,7 @@ export default function ToolPage() {
 
         // 8. Compress PDF
         case 'compress-pdf':
-          outputBlob = await pdfEngine.compressPdf(primaryFile, compressLevel, (p, msg) => { setProgress(p); setStatusMessage(msg); });
+          outputBlob = await pdfEngine.compressPdf(primaryFile, (p, msg) => { setProgress(p); setStatusMessage(msg); });
           outName = `${baseName}_compressed.pdf`;
           break;
 
@@ -730,7 +729,6 @@ export default function ToolPage() {
 
   // Structured Data Schema
   const toolWebappSchema = {
-    "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": `${tool.name} – PDF Toolkit`,
     "url": `https://pdf-toolkit.bitsathy.in/${tool.slug}`,
@@ -745,7 +743,6 @@ export default function ToolPage() {
   };
 
   const faqSchema = tool.faqs && tool.faqs.length > 0 ? {
-    "@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": tool.faqs.map(faq => ({
       "@type": "Question",
@@ -763,7 +760,7 @@ export default function ToolPage() {
         title={tool.metaTitle}
         description={tool.metaDescription}
         canonicalUrl={`/${tool.slug}`}
-        jsonLd={{ "@graph": [toolWebappSchema, ...(faqSchema ? [faqSchema] : [])] }}
+        jsonLd={{ "@context": "https://schema.org", "@graph": [toolWebappSchema, ...(faqSchema ? [faqSchema] : [])] }}
       />
 
       <div className="site-container">
@@ -1270,15 +1267,9 @@ export default function ToolPage() {
 
                 {/* Compress PDF */}
                 {tool.slug === 'compress-pdf' && (
-                  <div className="tool-options-grid">
-                    <div>
-                      <label className="input-label">Compression Level</label>
-                      <select className="input-select" value={compressLevel} onChange={e => setCompressLevel(e.target.value)}>
-                        <option value="recommended">Recommended (Optimal quality &amp; reduction)</option>
-                        <option value="basic">Light (Minimal compression, crisp vector)</option>
-                      </select>
-                    </div>
-                  </div>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                    The tool optimizes PDF structure without downsampling embedded images. Results depend on the source file.
+                  </p>
                 )}
 
                 {/* Images to PDF */}
@@ -1558,10 +1549,10 @@ export default function ToolPage() {
               <h3>Frequently Asked Questions</h3>
               <div className="faq-list">
                 {tool.faqs.map((faq, idx) => (
-                  <div key={idx} className="faq-card">
-                    <h4 className="faq-question">{faq.question}</h4>
+                  <details key={idx} className="faq-card">
+                    <summary className="faq-question faq-accordion-trigger">{faq.question}</summary>
                     <p className="faq-answer">{faq.answer}</p>
-                  </div>
+                  </details>
                 ))}
               </div>
             </div>

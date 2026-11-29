@@ -7,7 +7,7 @@ export const CATEGORIES = [
   { id: 'utilities', name: 'PDF Utilities', description: 'View, search, compare, extract metadata and run in-browser OCR.' }
 ];
 
-export const TOOLS = [
+const TOOL_DEFINITIONS = [
   // 1. ORGANIZE PDF
   {
     id: 'merge-pdf',
@@ -21,7 +21,7 @@ export const TOOLS = [
     accept: '.pdf,application/pdf',
     multiple: true,
     metaTitle: 'Merge PDF Online – Combine Multiple PDF Files Free | PDF Toolkit',
-    metaDescription: 'Merge PDF files online for free in your browser. Reorder pages and combine multiple documents into one single PDF without uploading to any server.',
+    metaDescription: 'Merge PDF files online for free in your browser. Reorder pages and combine documents without sending them to a PDF-processing server.',
     h1: 'Merge PDF Files Online',
     howToSteps: [
       'Click "Select PDF files" or drag and drop your PDFs into the drop area.',
@@ -32,15 +32,15 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Are my merged PDF files uploaded to an external server?',
-        answer: 'No. All PDF files are merged directly inside your browser using client-side WebAssembly and JavaScript. No files ever leave your computer.'
+        answer: 'The application reads selected files in your browser and does not send their PDF bytes to a processing server.'
       },
       {
         question: 'Is there a limit on how many PDF files I can merge?',
-        answer: 'There is no artificial limit. Because processing occurs on your device, the maximum number depends only on your device memory.'
+        answer: 'The uploader accepts up to 50 files, with a 100 MB limit per file. Your device memory can also affect how many files it can process comfortably.'
       },
       {
-        question: 'Will page bookmarks and annotations be preserved?',
-        answer: 'Yes, page structures, vector graphics, and standard page content are accurately stitched together into the resulting file.'
+        question: 'Does merging reduce the quality of PDF pages?',
+        answer: 'Pages are copied into a new PDF rather than converted to images, so the merge does not intentionally downsample page content. Check the result if your files rely on document-level features such as bookmarks.'
       }
     ],
     related: ['split-pdf', 'organize-pdf', 'compress-pdf']
@@ -72,7 +72,7 @@ export const TOOLS = [
       },
       {
         question: 'Can I split password-protected PDFs?',
-        answer: 'You must first unlock the document using the Unlock PDF tool or enter its password before splitting.'
+        answer: 'This splitter does not ask for a password. If you have permission and the correct password, unlock the PDF first and then split the unlocked copy.'
       }
     ],
     related: ['extract-pdf-pages', 'delete-pdf-pages', 'merge-pdf']
@@ -128,7 +128,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Does rotating affect the quality or text searchability of the PDF?',
-        answer: 'No. The rotation modifies only the PDF page orientation viewport metadata. Text, fonts, and vector graphics stay 100% intact.'
+        answer: 'Rotation changes page orientation rather than turning the page into an image. The page text remains part of the PDF content.'
       }
     ],
     related: ['organize-pdf', 'crop-pdf', 'merge-pdf']
@@ -156,7 +156,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Does deleting pages reduce the file size?',
-        answer: 'Yes, removing pages strips their associated content streams, reducing the resulting document size.'
+        answer: 'It can reduce the file size by removing pages, but the exact result depends on the PDF and how it is saved.'
       }
     ],
     related: ['extract-pdf-pages', 'organize-pdf', 'split-pdf']
@@ -173,7 +173,7 @@ export const TOOLS = [
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Extract PDF Pages Online – Save Selected Pages | PDF Toolkit',
-    metaDescription: 'Extract selected pages from your PDF document into a new PDF. Fast, secure, and 100% processed on your device.',
+    metaDescription: 'Extract selected pages from a PDF into a new document using browser-based processing.',
     h1: 'Extract Selected PDF Pages',
     howToSteps: [
       'Upload the source PDF document.',
@@ -226,27 +226,26 @@ export const TOOLS = [
     category: 'Optimize PDF',
     categoryId: 'optimize',
     icon: 'Minimize2',
-    description: 'Reduce PDF file size while maintaining the best possible visual quality.',
+    description: 'Optimize PDF structure to reduce file size where possible; image-heavy PDFs may not shrink substantially.',
     synonyms: ['reduce pdf size', 'shrink pdf', 'make pdf smaller', 'optimize pdf', 'smaller pdf', 'compress document'],
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Compress PDF Online – Reduce PDF File Size Free | PDF Toolkit',
-    metaDescription: 'Compress PDF online to reduce file size while preserving quality. Fast browser-based PDF compressor with no file size limits and 100% privacy.',
+    metaDescription: 'Optimize a PDF file in your browser and download the result. Image-heavy PDFs may not shrink substantially because embedded images are not downsampled.',
     h1: 'Compress PDF File Size Online',
     howToSteps: [
       'Upload the PDF file you wish to compress.',
-      'Select your preferred compression level (Basic, Recommended, or High).',
-      'Click "Compress PDF" to start local client-side optimization.',
+      'Click "Compress PDF" to optimize the PDF structure in your browser.',
       'Download your compressed PDF file with reduced size.'
     ],
     faqs: [
       {
         question: 'How does client-side PDF compression work?',
-        answer: 'Our engine cleans unreferenced objects, removes duplicate structural streams, resamples embedded raster graphics, and optimizes page content streams directly on your device.'
+        answer: 'The browser loads and saves the PDF with optimized object streams. It does not downsample embedded images, so image-heavy PDFs may not shrink much.'
       },
       {
         question: 'Will text clarity be compromised?',
-        answer: 'Vector text and standard typography remain crisp and intact because text streams are compressed losslessly.'
+        answer: 'The tool saves PDF content without rasterizing pages. As with any rewrite, compare the downloaded file with the original if exact document fidelity is critical.'
       }
     ],
     related: ['flatten-pdf', 'merge-pdf', 'compress-image-pdf']
@@ -293,18 +292,17 @@ export const TOOLS = [
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Convert PDF to JPG Online – High Quality Images | PDF Toolkit',
-    metaDescription: 'Convert PDF pages to JPG images online for free. Extract all pages or specific pages into crisp JPG images right in your browser.',
+    metaDescription: 'Convert every page of a PDF to JPG images in your browser and download the images individually or as a ZIP archive.',
     h1: 'Convert PDF to JPG Online',
     howToSteps: [
       'Upload the PDF you want to convert to images.',
-      'Choose the image rendering quality (Standard or High Definition).',
-      'Click "Convert to JPG" to render pages using your browser canvas.',
+      'Click "Convert to JPG" to render every page using your browser canvas.',
       'Download individual images or all pages bundled in a ZIP archive.'
     ],
     faqs: [
       {
         question: 'What resolution are the rendered JPGs?',
-        answer: 'You can choose between Standard (150 DPI) or High (300 DPI) for publication-quality imagery.'
+        answer: 'The tool uses a built-in rendering scale rather than a DPI selector. Output pixel dimensions depend on each PDF page size.'
       }
     ],
     related: ['pdf-to-png', 'jpg-to-pdf', 'pdf-to-text']
@@ -325,8 +323,7 @@ export const TOOLS = [
     h1: 'Convert PDF to PNG Online',
     howToSteps: [
       'Upload your PDF file.',
-      'Select rendering options and page selection.',
-      'Click "Convert to PNG" to generate lossless images.',
+      'Click "Convert to PNG" to render every page as a PNG image.',
       'Download individual PNG files or a consolidated ZIP archive.'
     ],
     faqs: [
@@ -360,7 +357,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Can I combine multiple JPG photos into one PDF?',
-        answer: 'Yes! You can upload dozens of photos, drag them into your desired order, and combine them into a single clean PDF.'
+        answer: 'Yes. Add multiple JPG images, reorder their file cards, and create one PDF. The uploader accepts up to 50 files, subject to its per-file size limit.'
       }
     ],
     related: ['png-to-pdf', 'pdf-to-jpg', 'compress-image-pdf']
@@ -432,7 +429,7 @@ export const TOOLS = [
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Convert PDF to Word Online (DOCX) | PDF Toolkit',
-    metaDescription: 'Convert PDF to editable Word document format online for free. Client-side best-effort text and paragraph extraction with complete privacy.',
+    metaDescription: 'Convert PDF to editable Word format online for free with browser-based, best-effort text and paragraph extraction.',
     h1: 'Convert PDF to Word Document',
     disclaimer: 'Client-side conversion performs best-effort structural extraction. Complex multi-column graphic layouts may require minor styling adjustments in Word.',
     howToSteps: [
@@ -444,7 +441,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'How accurate is browser-based PDF to Word conversion?',
-        answer: 'Standard text, headings, paragraphs, and list structures are accurately extracted into clean editable Word paragraphs.'
+        answer: 'Conversion is best-effort. Text and basic structure may transfer, but complex layouts, columns, and graphics can require corrections in Word.'
       }
     ],
     related: ['pdf-to-text', 'pdf-to-excel', 'ocr-pdf']
@@ -461,7 +458,7 @@ export const TOOLS = [
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Convert PDF to Excel Online – Table Extraction | PDF Toolkit',
-    metaDescription: 'Extract tables and data from PDF into Excel (.xlsx/.csv) spreadsheets online. Best-effort table parsing 100% on your device.',
+    metaDescription: 'Extract tables and data from a PDF into Excel (.xlsx/.csv) spreadsheets with best-effort browser-based parsing.',
     h1: 'Extract PDF Tables to Excel Spreadsheet',
     disclaimer: 'Table extraction parses aligned text columns and tabulations. Files with clean tabular borders yield the highest accuracy.',
     howToSteps: [
@@ -503,7 +500,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Can the watermark be easily removed by viewers?',
-        answer: 'No, the watermark is stamped directly into the content stream of every page.'
+        answer: 'The watermark is added as page content, but it is not tamper-proof and may be altered with PDF editing software.'
       }
     ],
     related: ['add-page-numbers', 'add-text-to-pdf', 'protect-pdf']
@@ -587,7 +584,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Does embedding an image increase the PDF file size excessively?',
-        answer: 'Our engine compresses the embedded bitmap to match the visual resolution without unnecessary bloat.'
+        answer: 'Embedding an image can increase the PDF size, especially for large source images. Resize the image before adding it if output size matters.'
       }
     ],
     related: ['sign-pdf', 'add-watermark', 'jpg-to-pdf']
@@ -604,7 +601,7 @@ export const TOOLS = [
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Sign PDF Online – Free Electronic Signature | PDF Toolkit',
-    metaDescription: 'Sign PDF documents online for free. Draw your signature or upload a signature image and place it onto your PDF contract or form securely.',
+    metaDescription: 'Sign PDF documents online for free. Draw a visual signature or upload an image and place it on your PDF in the browser.',
     h1: 'Sign PDF Documents Online',
     howToSteps: [
       'Upload the PDF document requiring a signature.',
@@ -614,8 +611,8 @@ export const TOOLS = [
     ],
     faqs: [
       {
-        question: 'Is my signature kept private?',
-        answer: 'Absolutely. Because everything executes locally in your browser, your signature is never saved to a database or sent across the internet.'
+        question: 'Where is my signature applied?',
+        answer: 'The signature is applied to the PDF in the browser; the application does not send the signature image to a document-processing server.'
       }
     ],
     related: ['fill-pdf-forms', 'add-text-to-pdf', 'protect-pdf']
@@ -643,7 +640,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Does cropping delete the out-of-bounds content?',
-        answer: 'Cropping updates the PDF CropBox and MediaBox dimensions, cleanly framing your content for viewing and printing.'
+        answer: 'No. Cropping changes the visible crop area; content outside that area may remain in the PDF. Do not use cropping as secure redaction.'
       }
     ],
     related: ['rotate-pdf', 'organize-pdf', 'compress-pdf']
@@ -660,7 +657,7 @@ export const TOOLS = [
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Fill PDF Forms Online – Free PDF Form Filler | PDF Toolkit',
-    metaDescription: 'Fill out interactive PDF forms and text fields directly in your browser for free. No account required, 100% private.',
+    metaDescription: 'Fill supported interactive PDF forms and text fields in your browser, then download the completed document.',
     h1: 'Fill Out PDF Forms Online',
     howToSteps: [
       'Upload your interactive PDF form.',
@@ -705,7 +702,7 @@ export const TOOLS = [
       },
       {
         question: 'Can PDF Toolkit recover my forgotten password?',
-        answer: 'No. Because encryption occurs entirely on your device with no server logs, forgotten passwords cannot be recovered.'
+        answer: 'No. Encryption runs in the browser, and the application does not send the PDF or password to a PDF-processing server. A forgotten password cannot be recovered by the tool.'
       }
     ],
     related: ['unlock-pdf', 'flatten-pdf', 'sign-pdf']
@@ -763,7 +760,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Does the reader work offline?',
-        answer: 'Yes! Once the webpage is loaded, the reader functions completely offline on your device.'
+        answer: 'The reader processes an opened PDF in the browser, but this site does not provide a guaranteed offline mode or installable PWA.'
       }
     ],
     related: ['search-pdf', 'compare-pdfs', 'pdf-metadata']
@@ -791,7 +788,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Can I use this tool to remove sensitive author information before sharing?',
-        answer: 'Yes! You can wipe author, creator, and producer metadata with one click to protect your privacy.'
+        answer: 'You can clear the Author field and save a revised copy. Review the other available properties before sharing the document.'
       }
     ],
     related: ['pdf-reader', 'flatten-pdf', 'protect-pdf']
@@ -808,7 +805,7 @@ export const TOOLS = [
     accept: '.pdf,application/pdf',
     multiple: true,
     metaTitle: 'Compare PDFs Online – Side-by-Side PDF Diff | PDF Toolkit',
-    metaDescription: 'Compare two PDF documents side by side online for free. Detect text additions, deletions, and visual changes without uploading files.',
+    metaDescription: 'Compare two PDF documents side by side in your browser and review text and visual differences.',
     h1: 'Compare Two PDF Documents',
     howToSteps: [
       'Upload the first document (Document A) and the revised document (Document B).',
@@ -873,7 +870,7 @@ export const TOOLS = [
     faqs: [
       {
         question: 'Does the OCR engine send my scan to an external cloud API?',
-        answer: 'No. The OCR engine runs inside your browser via Tesseract WebAssembly. Your scanned documents never leave your computer.'
+        answer: 'The page image is passed to the browser-side OCR worker rather than a document-processing API. The OCR runtime or language data may need to load before processing.'
       }
     ],
     related: ['pdf-to-text', 'pdf-to-word', 'pdf-reader']
@@ -901,12 +898,238 @@ export const TOOLS = [
     faqs: [
       {
         question: 'How much space can I save?',
-        answer: 'Modern smartphone photos (5MB - 12MB) can typically be reduced by 70% to 90% with minimal visible degradation when converted for document use.'
+        answer: 'Savings depend on the source image, output quality, and dimensions. Review the result before using it in a document.'
       }
     ],
     related: ['jpg-to-pdf', 'png-to-pdf', 'compress-pdf']
   }
 ];
+
+const ADDITIONAL_TOOL_FAQS = {
+  'merge-pdf': [
+    {
+      question: 'How do I merge multiple PDF files into one?',
+      answer: 'Choose the PDFs, arrange them in the order you want, and select Merge PDF. The tool combines their pages into one downloadable document.'
+    },
+    {
+      question: 'Can I combine PDF files online for free?',
+      answer: 'Yes. PDF Toolkit provides the merge tool without a required account or paid checkout.'
+    },
+    {
+      question: 'Can I merge PDFs without installing software?',
+      answer: 'Yes. Open this page in a supported browser, select the files, and merge them in the browser.'
+    },
+    {
+      question: 'Can I rearrange PDF files before merging?',
+      answer: 'Yes. Reorder the selected file cards before starting the merge; that order determines the order of the documents in the result.'
+    },
+    {
+      question: 'Can I merge PDFs on a phone?',
+      answer: 'You can open the web tool in a mobile browser and select PDF files. Processing larger documents depends on the memory and capabilities of your device.'
+    }
+  ],
+  'split-pdf': [
+    {
+      question: 'How do I split a PDF into separate files?',
+      answer: 'Select a PDF and choose the option to split pages individually. The tool creates a separate PDF for each page and packages the files in a ZIP archive.'
+    },
+    {
+      question: 'Can I extract specific pages from a PDF?',
+      answer: 'Yes. Select the pages you need or enter page numbers and ranges, then run the split operation.'
+    },
+    {
+      question: 'Can I download each extracted page separately?',
+      answer: 'Individual-page mode returns a ZIP containing one PDF per page. One custom range (or merged ranges) returns a PDF; multiple separate ranges are packaged in a ZIP.'
+    }
+  ],
+  'organize-pdf': [
+    {
+      question: 'How can I change the order of pages in a PDF?',
+      answer: 'Upload a PDF and drag its page thumbnails into the order you want, then save the organized document.'
+    }
+  ],
+  'rotate-pdf': [
+    {
+      question: 'Can I rotate only selected pages?',
+      answer: 'Yes. Choose the pages to rotate and apply the requested rotation; you can also rotate all pages.'
+    }
+  ],
+  'delete-pdf-pages': [
+    {
+      question: 'Can I delete every page from a PDF?',
+      answer: 'No. The output must contain at least one page, so the tool will not save a document after all pages are selected for deletion.'
+    }
+  ],
+  'extract-pdf-pages': [
+    {
+      question: 'Does extracting pages change my original PDF?',
+      answer: 'No. The tool creates a separate PDF from the selected pages; keep or discard the original file as you choose.'
+    }
+  ],
+  'duplicate-pdf-pages': [
+    {
+      question: 'How do I choose which pages to duplicate?',
+      answer: 'Upload the PDF, select the page or pages in the page workspace, and run Duplicate Pages to add copies to the document.'
+    }
+  ],
+  'compress-pdf': [
+    {
+      question: 'How can I compress a PDF online?',
+      answer: 'Choose a PDF and run Compress PDF. The browser rebuilds the document with optimized PDF object streams and lets you download the result.'
+    },
+    {
+      question: 'Why might a compressed PDF remain large?',
+      answer: 'This tool optimizes PDF structure but does not downsample embedded images. Image-heavy files or PDFs that are already optimized may see little size reduction.'
+    },
+    {
+      question: 'Can I compress a PDF without uploading it?',
+      answer: 'The PDF is read and processed by the browser-side PDF engine; the application does not send its document bytes to a processing server.'
+    }
+  ],
+  'flatten-pdf': [
+    {
+      question: 'What changes when I flatten a PDF?',
+      answer: 'Flattening applies the available form-field and annotation changes to the saved document. Keep an original copy if you may need to edit the interactive fields later.'
+    }
+  ],
+  'pdf-to-jpg': [
+    {
+      question: 'Can I download all converted JPG pages together?',
+      answer: 'Yes. Download the rendered page images individually or use the ZIP option to collect them in one archive.'
+    }
+  ],
+  'pdf-to-png': [
+    {
+      question: 'Can I select text in a converted PNG?',
+      answer: 'No. PNG output is an image of the page, so its text is not selectable. Use PDF to Text or OCR when you need extracted text.'
+    }
+  ],
+  'jpg-to-pdf': [
+    {
+      question: 'Can I change the order of photos in the PDF?',
+      answer: 'Yes. Add multiple JPG images and reorder their file cards before creating the PDF.'
+    }
+  ],
+  'png-to-pdf': [
+    {
+      question: 'Can I combine several PNG images into one PDF?',
+      answer: 'Yes. Select multiple PNG files, set their order, and create one PDF containing the images.'
+    }
+  ],
+  'pdf-to-text': [
+    {
+      question: 'What does the PDF to Text tool download?',
+      answer: 'It extracts selectable text from the PDF and produces a plain-text file. Scanned pages without a text layer need OCR instead.'
+    }
+  ],
+  'pdf-to-word': [
+    {
+      question: 'Will the Word document look exactly like the PDF?',
+      answer: 'Not necessarily. This is a best-effort text and layout extraction; complex formatting, columns, and graphics may need editing in Word.'
+    }
+  ],
+  'pdf-to-excel': [
+    {
+      question: 'Will every PDF table convert cleanly to Excel?',
+      answer: 'Results depend on how the PDF encodes its text and columns. Review the spreadsheet after conversion, especially for scanned pages or complex layouts.'
+    }
+  ],
+  'add-watermark': [
+    {
+      question: 'Can I customize the watermark appearance?',
+      answer: 'Yes. Set the watermark text, size, angle, opacity, and position before applying it.'
+    }
+  ],
+  'add-page-numbers': [
+    {
+      question: 'Can I change the page-number format and position?',
+      answer: 'Yes. Choose an available numbering format and placement, and optionally skip the first page.'
+    }
+  ],
+  'add-text-to-pdf': [
+    {
+      question: 'Can I add a note or heading to a PDF?',
+      answer: 'Yes. Enter the text and place the text overlay on the document before exporting the updated PDF.'
+    }
+  ],
+  'add-image-to-pdf': [
+    {
+      question: 'Which image formats can I add to a PDF?',
+      answer: 'The tool accepts PNG and JPG images for placement on a PDF page.'
+    }
+  ],
+  'sign-pdf': [
+    {
+      question: 'Does this create a certificate-based digital signature?',
+      answer: 'No. It places a visual signature image on the page; it does not create a certificate-backed signature or independently verify the signer’s identity.'
+    }
+  ],
+  'crop-pdf': [
+    {
+      question: 'Does cropping securely erase content outside the visible page?',
+      answer: 'No. Cropping changes the page’s visible crop area; it should not be used to redact or securely remove confidential content.'
+    }
+  ],
+  'fill-pdf-forms': [
+    {
+      question: 'Can I fill a PDF that has no interactive fields?',
+      answer: 'This tool is designed for interactive form fields. A flat, non-fillable page may need a separate text-overlay tool instead.'
+    }
+  ],
+  'protect-pdf': [
+    {
+      question: 'What should I check before protecting my PDF?',
+      answer: 'Enter and confirm the password you intend to use, then keep it somewhere safe. The tool cannot recover it if you forget it.'
+    }
+  ],
+  'unlock-pdf': [
+    {
+      question: 'Can I unlock a PDF without knowing its password?',
+      answer: 'No. You must provide the valid password for a password-protected document. Only remove restrictions from files you are authorized to modify.'
+    }
+  ],
+  'pdf-reader': [
+    {
+      question: 'Can I search for text in a PDF?',
+      answer: 'Yes. Use the reader’s search controls to find text in documents that contain a selectable text layer.'
+    }
+  ],
+  'pdf-metadata': [
+    {
+      question: 'Which PDF properties can I inspect or edit?',
+      answer: 'The tool works with document properties such as title, author, subject, and keywords; available fields depend on the PDF.'
+    }
+  ],
+  'compare-pdfs': [
+    {
+      question: 'Can I compare two versions of a PDF?',
+      answer: 'Yes. Select both PDF files to view them side by side and inspect detected text differences.'
+    }
+  ],
+  'search-pdf': [
+    {
+      question: 'Does PDF search work on scanned pages?',
+      answer: 'Search needs selectable text. For scanned pages without a text layer, run OCR first and search the recognized text.'
+    }
+  ],
+  'ocr-pdf': [
+    {
+      question: 'Can OCR recognize text in a scanned PDF?',
+      answer: 'Yes. OCR renders the pages in the browser and recognizes text from the page images. Recognition quality depends on scan clarity and language.'
+    }
+  ],
+  'compress-image-pdf': [
+    {
+      question: 'Which image types can I prepare for a PDF?',
+      answer: 'The uploader accepts JPG, JPEG, PNG, and WebP images. Resulting size and visual quality depend on the source image and compression settings.'
+    }
+  ]
+};
+
+export const TOOLS = TOOL_DEFINITIONS.map(tool => ({
+  ...tool,
+  faqs: [...tool.faqs, ...(ADDITIONAL_TOOL_FAQS[tool.slug] || [])]
+}));
 
 export const TOOL_MAP = TOOLS.reduce((acc, tool) => {
   acc[tool.slug] = tool;

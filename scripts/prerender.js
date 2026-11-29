@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { TOOLS, TOOL_MAP } from '../src/config/tools.js';
-import { COMPARISONS } from '../src/config/comparisons.js';
 import { BLOG_ARTICLES } from '../src/config/blogArticles.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -40,7 +39,6 @@ function renderHeader() {
           <a href="/#organize" class="nav-link">Organize PDF</a>
           <a href="/#edit" class="nav-link">Edit PDF</a>
           <a href="/blog" class="nav-link">Guides</a>
-          <a href="/compare/ilovepdf" class="nav-link">vs iLovePDF</a>
         </nav>
       </div>
     </header>
@@ -53,7 +51,7 @@ function renderFooter() {
       <div class="site-container">
         <div class="footer-privacy-pledge">
           <div class="privacy-badge-text">
-            <strong>Private by design:</strong> All PDF manipulations are computed directly on your computer via client-side WebAssembly. No files are transmitted to any external server.
+            <strong>Browser-based document processing:</strong> Selected files are processed in the browser and are not sent to a PDF-processing server. Other site resources, including advertising, may make network requests.
           </div>
         </div>
         <div class="footer-grid">
@@ -61,7 +59,7 @@ function renderFooter() {
             <a href="/" class="footer-brand" aria-label="PDF Toolkit Home">
               <img src="/logo-dark.png" alt="PDF Toolkit" class="footer-logo-img" height="38" />
             </a>
-            <p class="footer-tagline">Free, fast, and completely private browser-based PDF utilities for students, engineers, and professionals.</p>
+            <p class="footer-tagline">Browser-based PDF utilities for students, engineers, and professionals. Selected documents are processed locally in your browser.</p>
             <div class="footer-domain"><code>pdf-toolkit.bitsathy.in</code></div>
           </div>
           <div class="footer-col">
@@ -75,13 +73,10 @@ function renderFooter() {
             </ul>
           </div>
           <div class="footer-col">
-            <h4 class="footer-heading">Guides &amp; Compare</h4>
+            <h4 class="footer-heading">Guides</h4>
             <ul class="footer-links">
               <li><a href="/blog">All PDF Guides</a></li>
-              <li><a href="/compare/ilovepdf">vs iLovePDF</a></li>
-              <li><a href="/compare/smallpdf">vs Smallpdf</a></li>
-              <li><a href="/compare/adobe-acrobat">vs Adobe Acrobat</a></li>
-              <li><a href="/blog/how-browser-based-pdf-processing-works">Wasm Architecture</a></li>
+              <li><a href="/blog/how-browser-based-pdf-processing-works">Browser Processing Guide</a></li>
             </ul>
           </div>
           <div class="footer-col">
@@ -95,13 +90,12 @@ function renderFooter() {
           </div>
         </div>
         <div class="footer-bottom">
-          <p class="footer-copy">&copy; 2026 PDF Toolkit (<code>pdf-toolkit.bitsathy.in</code>). 100% Client-Side PDF Platform.</p>
+          <p class="footer-copy">&copy; 2026 PDF Toolkit (<code>pdf-toolkit.bitsathy.in</code>). Browser-Based PDF Tools.</p>
           <div class="footer-bottom-links">
             <a href="/privacy">Privacy</a> &bull;
             <a href="/terms">Terms</a> &bull;
             <a href="/about">Architecture</a> &bull;
             <a href="/blog">Guides</a> &bull;
-            <a href="/compare/ilovepdf">Comparisons</a>
           </div>
         </div>
       </div>
@@ -111,6 +105,8 @@ function renderFooter() {
 
 function buildHtmlPage({ title, description, canonicalUrl, ogType = 'website', jsonLd, bodyHtml }) {
   let html = template;
+
+  html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/i, '');
 
   // Replace Title
   html = html.replace(/<title>.*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
@@ -133,7 +129,7 @@ function buildHtmlPage({ title, description, canonicalUrl, ogType = 'website', j
 
   // Inject JSON-LD Schema
   if (jsonLd) {
-    const jsonLdScript = `\n    <script type="application/ld+json">\n${JSON.stringify(jsonLd, null, 2)}\n    </script>\n`;
+    const jsonLdScript = `\n    <script id="prerender-jsonld" type="application/ld+json">\n${JSON.stringify(jsonLd, null, 2)}\n    </script>\n`;
     html = html.replace('</head>', `${jsonLdScript}</head>`);
   }
 
@@ -247,7 +243,7 @@ TOOLS.forEach(tool => {
         <div class="tool-workspace-card">
           <div class="file-uploader-zone" style="padding: 48px 24px; text-align: center; border: 2px dashed var(--border-default); border-radius: var(--radius-md);">
             <h3>Select or Drop PDF File</h3>
-            <p style="color: var(--text-muted); font-size: 0.875rem; margin-top: 6px;">Files stay 100% on your device. Zero cloud uploads.</p>
+            <p style="color: var(--text-muted); font-size: 0.875rem; margin-top: 6px;">Files are processed in your browser and are not sent to a PDF-processing server.</p>
           </div>
         </div>
 
@@ -267,10 +263,10 @@ TOOLS.forEach(tool => {
               <h3>Frequently Asked Questions</h3>
               <div class="faq-list">
                 ${tool.faqs.map(faq => `
-                  <div class="faq-card">
-                    <h4 class="faq-question">${escapeHtml(faq.question)}</h4>
+                  <details class="faq-card">
+                    <summary class="faq-question faq-accordion-trigger">${escapeHtml(faq.question)}</summary>
                     <p class="faq-answer">${escapeHtml(faq.answer)}</p>
-                  </div>
+                  </details>
                 `).join('')}
               </div>
             </div>
@@ -309,111 +305,11 @@ TOOLS.forEach(tool => {
   totalPages++;
 });
 
-// 2. Competitor Comparisons (3 Pages)
-Object.values(COMPARISONS).forEach(comp => {
-  const canonicalUrl = `https://pdf-toolkit.bitsathy.in/compare/${comp.slug}`;
-
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    "name": comp.title,
-    "description": comp.metaDescription,
-    "url": canonicalUrl,
-    "breadcrumb": {
-      "@type": "BreadcrumbList",
-      "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://pdf-toolkit.bitsathy.in" },
-        { "@type": "ListItem", "position": 2, "name": "Comparisons", "item": "https://pdf-toolkit.bitsathy.in/about" },
-        { "@type": "ListItem", "position": 3, "name": comp.competitorName, "item": canonicalUrl }
-      ]
-    },
-    "mainEntity": {
-      "@type": "FAQPage",
-      "mainEntity": comp.faqs.map(f => ({
-        "@type": "Question",
-        "name": f.question,
-        "acceptedAnswer": { "@type": "Answer", "text": f.answer }
-      }))
-    }
-  };
-
-  const bodyHtml = `
-    <div class="site-container page-text-layout" style="padding: 36px 20px 64px;">
-      <nav aria-label="Breadcrumb" style="font-size: 0.8125rem; margin-bottom: 16px;">
-        <a href="/">Home</a> &rsaquo;
-        <a href="/about">Comparisons</a> &rsaquo;
-        <span>vs ${escapeHtml(comp.competitorName)}</span>
-      </nav>
-      <header style="margin: 20px 0 32px;">
-        <h1>${escapeHtml(comp.h1)}</h1>
-        <p style="font-size: 1.1rem; color: var(--text-secondary);">${escapeHtml(comp.subtitle)}</p>
-      </header>
-
-      <div class="card" style="margin-bottom: 32px; border-left: 4px solid var(--status-success);">
-        <strong>Executive Verdict:</strong>
-        <p style="margin-top: 6px;">${escapeHtml(comp.verdict)}</p>
-      </div>
-
-      <section class="card" style="margin-bottom: 40px;">
-        <h2>Feature &amp; Privacy Comparison Matrix</h2>
-        <table style="width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.875rem;">
-          <thead>
-            <tr style="border-bottom: 1px solid var(--border-default); text-align: left;">
-              <th style="padding: 12px;">Criteria</th>
-              <th style="padding: 12px; color: var(--accent-primary);">PDF Toolkit</th>
-              <th style="padding: 12px;">${escapeHtml(comp.competitorName)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${comp.table.map(row => `
-              <tr style="border-bottom: 1px solid var(--border-default);">
-                <td style="padding: 12px; font-weight: 500;">${escapeHtml(row.feature)}</td>
-                <td style="padding: 12px;">${escapeHtml(row.pdfToolkit)}</td>
-                <td style="padding: 12px; color: var(--text-secondary);">${escapeHtml(row.competitor)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </section>
-
-      ${comp.deepDiveSections.map(sec => `
-        <section class="card" style="margin-bottom: 24px;">
-          <h3>${escapeHtml(sec.heading)}</h3>
-          <p style="white-space: pre-line; margin-top: 8px; line-height: 1.6; color: var(--text-secondary);">${escapeHtml(sec.content)}</p>
-        </section>
-      `).join('')}
-
-      <section class="faq-section" style="margin-top: 36px;">
-        <h3>Frequently Asked Questions</h3>
-        <div class="faq-list">
-          ${comp.faqs.map(faq => `
-            <div class="faq-card">
-              <h4 class="faq-question">${escapeHtml(faq.question)}</h4>
-              <p class="faq-answer">${escapeHtml(faq.answer)}</p>
-            </div>
-          `).join('')}
-        </div>
-      </section>
-    </div>
-  `;
-
-  const html = buildHtmlPage({
-    title: comp.title,
-    description: comp.metaDescription,
-    canonicalUrl,
-    jsonLd,
-    bodyHtml
-  });
-
-  savePage(`/compare/${comp.slug}`, html);
-  totalPages++;
-});
-
-// 3. Blog List & Articles (7 Pages)
+// 2. Blog List & Articles (7 Pages)
 const blogCanonical = 'https://pdf-toolkit.bitsathy.in/blog';
 const blogListHtml = buildHtmlPage({
   title: 'PDF Guides, Privacy Tutorials & Tech Deep Dives – PDF Toolkit Blog',
-  description: 'Learn how to merge, compress, sign, and optimize PDF files securely with client-side WebAssembly document processing.',
+  description: 'Practical tutorials for merging, compressing, signing, and working with PDF files in your browser.',
   canonicalUrl: blogCanonical,
   jsonLd: {
     "@context": "https://schema.org",
@@ -490,7 +386,7 @@ Object.values(BLOG_ARTICLES).forEach(art => {
 
       ${art.targetToolSlug ? `
         <div class="card" style="margin-bottom: 32px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-          <span><strong>Try it in your browser:</strong> Open the free, private ${escapeHtml(art.targetToolName)} with zero uploads.</span>
+          <span><strong>Try it in your browser:</strong> The app processes selected documents in the browser rather than sending them to a PDF-processing server.</span>
           <a href="/${art.targetToolSlug}" class="btn btn-primary btn-sm">Launch ${escapeHtml(art.targetToolName)} &rarr;</a>
         </div>
       ` : ''}
@@ -536,23 +432,23 @@ const staticPages = [
   {
     path: '/about',
     title: 'About PDF Toolkit – Private Client-Side PDF Platform',
-    description: 'Learn about PDF Toolkit (pdf-toolkit.bitsathy.in), our client-side WebAssembly architecture, and how we differ from cloud PDF converters.',
+    description: 'Learn about PDF Toolkit, its browser-based PDF processing approach, practical file limits, and supported capabilities.',
     h1: 'About PDF Toolkit',
-    content: 'A modern, private-by-design online PDF platform engineered to eliminate server-side document tracking, daily task limits, and slow cloud upload queues. Every tool runs 100% locally on your machine.'
+    content: 'PDF Toolkit provides 31 browser-based tools for merging, splitting, organizing, converting, and editing PDFs and images. Selected documents are processed by browser-side code; this application has no endpoint that receives PDF bytes for processing. This describes document handling, not other network requests such as advertising or loading OCR assets. The shared uploader accepts files up to 100 MB each and multi-file tools accept up to 50 files. Browser support and device memory affect practical limits. JavaScript is required, compression may not reduce every file, cropping is not secure redaction, and the visual signature tool does not create a certificate-backed signature.'
   },
   {
     path: '/privacy',
-    title: 'Privacy Policy – PDF Toolkit (100% Client-Side Processing)',
-    description: 'PDF Toolkit Privacy Policy. Learn how our client-side architecture guarantees your documents never leave your browser.',
+    title: 'Privacy Policy – Browser-Based PDF Processing | PDF Toolkit',
+    description: 'How PDF Toolkit processes selected files in the browser, what limits apply, and what third-party requests may occur.',
     h1: 'Privacy Policy',
-    content: 'At PDF Toolkit, we do not store, view, transmit, or log your documents. All file processing happens entirely inside your web browser’s memory sandbox. Your files are never sent over the network to any server.'
+    content: 'Selected documents are read and processed by browser-side code. The application source contains no document-processing endpoint that receives PDF bytes. This describes document processing only: the site loads Google AdSense, and OCR may require runtime or language assets. Third-party resources can make network requests and are governed by their own privacy policies. The shared uploader accepts files up to 100 MB each; practical limits also depend on the browser and device memory.'
   },
   {
     path: '/terms',
     title: 'Terms of Service – PDF Toolkit',
     description: 'Terms of Service for PDF Toolkit online document tools.',
     h1: 'Terms of Service',
-    content: 'PDF Toolkit provides free, client-side browser utilities for document management. Users retain 100% ownership of all processed files.'
+    content: 'PDF Toolkit provides free, browser-based utilities for document management. Processing outputs are generated in the browser.'
   },
   {
     path: '/contact',
@@ -587,7 +483,7 @@ staticPages.forEach(p => {
 const homeCanonical = 'https://pdf-toolkit.bitsathy.in/';
 const homeHtml = buildHtmlPage({
   title: 'Free Online PDF Tools – Merge, Split, Compress & Convert PDF | PDF Toolkit',
-  description: 'Free online PDF tools to merge, split, compress, convert, edit and organize PDF files. Secure browser-based processing. No uploads, registration or installation required.',
+  description: 'Free online PDF tools to merge, split, compress, convert, edit and organize PDF files. Selected documents are processed in your browser, without sending them to a PDF-processing server.',
   canonicalUrl: homeCanonical,
   jsonLd: {
     "@context": "https://schema.org",
@@ -617,10 +513,10 @@ const homeHtml = buildHtmlPage({
         <div class="site-container hero-inner">
           <div class="hero-badge">
             <span class="badge-dot"></span>
-            <span>100% Client-Side &bull; Your Files Never Leave Your Device</span>
+            <span>Browser-based PDF processing &bull; Files are not sent to a processing server</span>
           </div>
           <h1 class="hero-headline">Every PDF tool you need.<br />Right in your browser.</h1>
-          <p class="hero-subtext">Merge, split, compress, convert, and edit PDFs for free. Your files stay entirely on your device. No uploads, no account required.</p>
+          <p class="hero-subtext">Merge, split, compress, convert, and edit PDFs for free. Selected documents are processed in your browser, without sending them to a PDF-processing server. No account is required.</p>
           <div class="hero-shortcuts">
             <span class="shortcuts-label">Popular:</span>
             <a href="/merge-pdf" class="shortcut-tag">Merge PDF</a>

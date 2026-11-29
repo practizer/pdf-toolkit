@@ -230,26 +230,6 @@
     <priority>0.8</priority>
   </url>
 
-  <!-- COMPETITOR COMPARISONS (3 PAGES) -->
-  <url>
-    <loc>https://pdf-toolkit.bitsathy.in/compare/ilovepdf</loc>
-    <lastmod>2026-11-29</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://pdf-toolkit.bitsathy.in/compare/smallpdf</loc>
-    <lastmod>2026-11-29</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://pdf-toolkit.bitsathy.in/compare/adobe-acrobat</loc>
-    <lastmod>2026-11-29</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-
   <!-- BLOG & EDUCATIONAL GUIDES (7 PAGES) -->
   <url>
     <loc>https://pdf-toolkit.bitsathy.in/blog</loc>

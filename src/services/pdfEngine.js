@@ -528,7 +528,7 @@ export async function duplicatePdfPages(file, pageIndices, repeatCount = 1, onPr
 /**
  * 8. Compress PDF
  */
-export async function compressPdf(file, level = 'recommended', onProgress) {
+export async function compressPdf(file, onProgress) {
   const tracker = startPerfTracker('Compress PDF');
   const buffer = await fileToArrayBuffer(file);
   

@@ -1386,6 +1386,41 @@ p {
   margin-bottom: 8px;
 }
 
+.faq-accordion-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-accordion-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.faq-accordion-trigger::after {
+  content: '+';
+  color: var(--accent-primary);
+  font-size: 1.25rem;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.faq-card[open] > .faq-accordion-trigger::after {
+  content: '\2212';
+}
+
+.faq-accordion-trigger:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 4px;
+}
+
+.faq-card[open] > .faq-answer {
+  margin-top: 12px;
+}
+
 .faq-answer {
   font-size: 0.875rem;
   color: var(--text-secondary);
@@ -1523,6 +1558,13 @@ p {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+@media (max-width: 480px) {
+  .footer-bottom-links {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
 }
 
 .footer-bottom-links a:hover {
@@ -2051,6 +2093,15 @@ p {
   max-width: 100% !important;
   text-align: center;
   margin: 0 auto;
+}
+
+.ad-container ins.adsbygoogle > div,
+.ad-container ins.adsbygoogle iframe {
+  max-width: 100% !important;
+}
+
+.ad-container ins.adsbygoogle iframe {
+  width: 100% !important;
 }
 
 /* Specific Placements */

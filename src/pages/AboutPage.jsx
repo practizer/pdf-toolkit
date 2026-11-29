@@ -9,22 +9,22 @@ export default function AboutPage() {
     "@context": "https://schema.org",
     "@type": "AboutPage",
     "name": "About PDF Toolkit",
-    "description": "Learn about PDF Toolkit (pdf-toolkit.bitsathy.in), a private, browser-based PDF processing platform engineered with WebAssembly.",
+    "description": "Learn how PDF Toolkit processes selected documents in the browser and what limits and third-party requests to expect.",
     "url": "https://pdf-toolkit.bitsathy.in/about",
     "mainEntity": {
       "@type": "Organization",
       "name": "PDF Toolkit",
       "url": "https://pdf-toolkit.bitsathy.in",
       "logo": "https://pdf-toolkit.bitsathy.in/logo-dark.png",
-      "description": "Provider of client-side, browser-based PDF document manipulation tools with zero cloud uploads."
+      "description": "Provider of browser-based PDF tools that process selected documents without sending them to a PDF-processing server."
     }
   };
 
   return (
     <div className="site-container page-text-layout animate-fade-in" style={{ padding: '36px 20px 64px' }}>
       <SEOHead 
-        title="About PDF Toolkit – Private Client-Side PDF Platform"
-        description="Learn about PDF Toolkit (pdf-toolkit.bitsathy.in), our client-side WebAssembly architecture, privacy guarantees, and how we differ from cloud PDF converters."
+        title="About PDF Toolkit – Browser-Based PDF Tools"
+        description="Learn about PDF Toolkit, its browser-based PDF processing approach, practical file limits, and supported capabilities."
         canonicalUrl="/about"
         jsonLd={jsonLd}
       />
@@ -33,7 +33,7 @@ export default function AboutPage() {
       <header style={{ margin: '24px 0 32px' }}>
         <h1 style={{ marginBottom: 12 }}>About PDF Toolkit</h1>
         <p style={{ fontSize: '1.1rem', maxWidth: 780, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-          A modern, private-by-design online PDF platform engineered to eliminate server-side document tracking, daily task limits, and slow cloud upload queues.
+          A browser-based PDF toolkit for common document tasks. Selected documents are processed locally rather than uploaded to a PDF-processing server.
         </p>
       </header>
 
@@ -41,10 +41,10 @@ export default function AboutPage() {
       <div className="card" style={{ marginBottom: 32 }}>
         <h2 style={{ fontSize: '1.35rem', marginBottom: 16 }}>Our Core Mission</h2>
         <p style={{ marginBottom: 16, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
-          Traditional online PDF services require you to upload confidential documents—tax filings, legal contracts, medical reports, student transcripts, and internal engineering briefs—to remote cloud servers. Often, these services store files on third-party servers, queue operations, and enforce restrictive daily limits or paywalls.
+          PDF tools use different processing models: some send documents to a server, while others process them in the browser. Review each provider's current privacy and retention information before choosing a service for sensitive documents.
         </p>
         <p style={{ lineHeight: 1.7, color: 'var(--text-secondary)' }}>
-          <strong>PDF Toolkit</strong> was designed from the ground up to solve this fundamental privacy problem. By harnessing modern WebAssembly and the browser’s native Canvas, TypedArrays, and Web Crypto APIs, every single tool runs 100% locally on your machine.
+          <strong>PDF Toolkit</strong> was designed to process selected documents in the browser rather than sending them to a document-processing service. Its tools use browser APIs and JavaScript libraries; OCR uses a browser-side worker.
         </p>
       </div>
 
@@ -52,15 +52,15 @@ export default function AboutPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20, marginBottom: 40 }}>
         <div className="card">
           <div style={{ color: 'var(--status-success)', marginBottom: 12 }}><ShieldCheck size={28} /></div>
-          <h3 style={{ marginBottom: 8, fontSize: '1.1rem' }}>Zero Server Uploads</h3>
+          <h3 style={{ marginBottom: 8, fontSize: '1.1rem' }}>Browser-Based Document Processing</h3>
           <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-            Your documents never traverse the internet. All file reading, slicing, compiling, and rendering occurs purely in local browser memory.
+            The application reads selected files in the browser and does not send document bytes to a PDF-processing server. This describes document handling, not other third-party network requests such as advertising.
           </p>
         </div>
 
         <div className="card">
           <div style={{ color: 'var(--accent-primary)', marginBottom: 12 }}><Cpu size={28} /></div>
-          <h3 style={{ marginBottom: 8, fontSize: '1.1rem' }}>Client-Side WebAssembly</h3>
+          <h3 style={{ marginBottom: 8, fontSize: '1.1rem' }}>Browser-Based Processing</h3>
           <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             Powered by high-performance libraries including <code>pdf-lib</code>, <code>pdfjs-dist</code>, and in-browser OpenXML document generators.
           </p>
@@ -76,9 +76,9 @@ export default function AboutPage() {
 
         <div className="card">
           <div style={{ color: 'var(--accent-primary)', marginBottom: 12 }}><Lock size={28} /></div>
-          <h3 style={{ marginBottom: 8, fontSize: '1.1rem' }}>Offline Capable (PWA)</h3>
+          <h3 style={{ marginBottom: 8, fontSize: '1.1rem' }}>Browser &amp; Device Requirements</h3>
           <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-            Once loaded, all PDF processing tools can function without an active internet connection. You can process files in complete isolation.
+            Use a modern browser with JavaScript and the browser features required by the selected tool. Processing capacity depends on your device memory; this site does not promise a full offline mode.
           </p>
         </div>
       </div>
@@ -95,9 +95,9 @@ export default function AboutPage() {
             <ul style={{ paddingLeft: 20, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.8 }}>
               <li>31 distinct browser-based PDF utilities.</li>
               <li>Merging, splitting, rotating, deleting, extracting, and organizing pages.</li>
-              <li>Lossless &amp; recommended document compression.</li>
+              <li>Structural PDF compression; file-size reduction is not guaranteed.</li>
               <li>Bidirectional conversions (PDF &harr; JPG, PNG, Word DOCX, Excel XLSX, Text).</li>
-              <li>Client-side watermarking, page numbering, custom annotations, and digital signature stamps.</li>
+              <li>Client-side watermarking, page numbering, custom annotations, and visual signature stamps (not certificate-backed PKI signatures).</li>
               <li>PDF password encryption and decryption.</li>
               <li>Interactive form field filling and flattening.</li>
             </ul>
@@ -109,7 +109,7 @@ export default function AboutPage() {
               <span>Technical Boundaries</span>
             </h4>
             <ul style={{ paddingLeft: 20, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.8 }}>
-              <li>Maximum file size depends on your device's available RAM (typically 200MB+ on modern desktops).</li>
+              <li>The file uploader accepts files up to 100 MB each. Processing may also be limited by available device memory.</li>
               <li>Hardware cryptographic tokens / smartcard PKI signatures are not supported (use Adobe Acrobat Pro for certified enterprise signatures).</li>
               <li>Prepress CMYK plate color separations are not modified.</li>
             </ul>
@@ -117,26 +117,11 @@ export default function AboutPage() {
         </div>
       </div>
 
-      {/* Competitor Comparisons Links */}
       <div className="card" style={{ marginBottom: 36, background: 'var(--bg-secondary)' }}>
-        <h3 style={{ fontSize: '1.15rem', marginBottom: 12 }}>Detailed Competitor Comparisons</h3>
+        <h3 style={{ fontSize: '1.15rem', marginBottom: 12 }}>How We Handle Comparisons</h3>
         <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: 16 }}>
-          Learn how PDF Toolkit's zero-upload client-side architecture compares to traditional cloud PDF providers:
+          We do not publish competitor feature, pricing, or privacy comparisons unless we can verify them against current official sources. Those comparisons are not currently available.
         </p>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <Link to="/compare/ilovepdf" className="btn btn-secondary btn-sm">
-            <span>PDF Toolkit vs iLovePDF</span>
-            <ArrowRight size={14} />
-          </Link>
-          <Link to="/compare/smallpdf" className="btn btn-secondary btn-sm">
-            <span>PDF Toolkit vs Smallpdf</span>
-            <ArrowRight size={14} />
-          </Link>
-          <Link to="/compare/adobe-acrobat" className="btn btn-secondary btn-sm">
-            <span>PDF Toolkit vs Adobe Acrobat Online</span>
-            <ArrowRight size={14} />
-          </Link>
-        </div>
       </div>
 
       {/* Educational Resources Link */}

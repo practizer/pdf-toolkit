@@ -24,7 +24,6 @@ export const AD_SLOTS = {
   TOOL_PAGE_IN_CONTENT: import.meta.env.VITE_ADSENSE_SLOT_TOOL_CONTENT || '4986795764',
   TOOL_PAGE_POST_DOWNLOAD: import.meta.env.VITE_ADSENSE_SLOT_TOOL_DOWNLOAD || '3673714091',
   BLOG_IN_CONTENT: import.meta.env.VITE_ADSENSE_SLOT_BLOG_CONTENT || '4792575835',
-  COMPARE_MID_PAGE: import.meta.env.VITE_ADSENSE_SLOT_COMPARE_MID || '5788741542',
   SITEWIDE_PRE_FOOTER: import.meta.env.VITE_ADSENSE_SLOT_SITE_FOOTER || '8247383929'
 };
 
@@ -71,16 +70,6 @@ export const RECOMMENDED_AD_UNITS = [
     placement: 'Educational Blog Guides (/blog/:articleSlug)',
     configKey: 'BLOG_IN_CONTENT',
     envVar: 'VITE_ADSENSE_SLOT_BLOG_CONTENT'
-  },
-  {
-    name: 'pdf_toolkit_compare_mid_page',
-    slotId: '5788741542',
-    description: 'Responsive display banner placed between competitor comparison table and deep-dive analysis.',
-    format: 'Display Ad (Horizontal)',
-    suggestedSize: 'Responsive',
-    placement: 'Competitor Comparison Pages (/compare/:competitorSlug)',
-    configKey: 'COMPARE_MID_PAGE',
-    envVar: 'VITE_ADSENSE_SLOT_COMPARE_MID'
   },
   {
     name: 'pdf_toolkit_sitewide_pre_footer',

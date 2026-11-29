@@ -17,7 +17,7 @@ export default function Footer() {
             <ShieldCheck size={18} />
           </div>
           <div className="privacy-badge-text">
-            <strong>Private by design:</strong> All PDF manipulations are computed directly on your computer via client-side WebAssembly. No files are transmitted to any external server.
+            <strong>Browser-based document processing:</strong> Selected files are processed in the browser and are not sent to a PDF-processing server. Other site resources, including advertising, may make network requests.
           </div>
         </div>
 
@@ -28,7 +28,7 @@ export default function Footer() {
               <img src="/logo-dark.png" alt="PDF Toolkit" className="footer-logo-img" height="38" />
             </Link>
             <p className="footer-tagline">
-              Free, fast, and completely private browser-based PDF utilities for students, engineers, and professionals.
+              Browser-based PDF utilities for students, engineers, and professionals. Selected documents are processed locally in your browser.
             </p>
             <div className="footer-domain">
               <code>pdf-toolkit.bitsathy.in</code>
@@ -74,13 +74,10 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
-            <h4 className="footer-heading">Guides &amp; Compare</h4>
+            <h4 className="footer-heading">Guides</h4>
             <ul className="footer-links">
               <li><Link to="/blog">All PDF Guides</Link></li>
-              <li><Link to="/compare/ilovepdf">vs iLovePDF</Link></li>
-              <li><Link to="/compare/smallpdf">vs Smallpdf</Link></li>
-              <li><Link to="/compare/adobe-acrobat">vs Adobe Acrobat</Link></li>
-              <li><Link to="/blog/how-browser-based-pdf-processing-works">Wasm Architecture</Link></li>
+              <li><Link to="/blog/how-browser-based-pdf-processing-works">Browser Processing Guide</Link></li>
             </ul>
           </div>
 
@@ -98,7 +95,7 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="footer-bottom">
           <p className="footer-copy">
-            &copy; {new Date().getFullYear()} PDF Toolkit (<code>pdf-toolkit.bitsathy.in</code>). Client-side PDF platform.
+            &copy; {new Date().getFullYear()} PDF Toolkit (<code>pdf-toolkit.bitsathy.in</code>). Browser-based PDF tools.
           </p>
           <div className="footer-bottom-links">
             <Link to="/privacy">Privacy</Link>
@@ -108,8 +105,6 @@ export default function Footer() {
             <Link to="/about">Architecture</Link>
             <span>&bull;</span>
             <Link to="/blog">Guides</Link>
-            <span>&bull;</span>
-            <Link to="/compare/ilovepdf">Comparisons</Link>
           </div>
         </div>
       </div>

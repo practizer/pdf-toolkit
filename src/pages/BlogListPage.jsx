@@ -37,7 +37,7 @@ export default function BlogListPage() {
     <div className="site-container page-text-layout animate-fade-in" style={{ padding: '36px 20px 64px' }}>
       <SEOHead 
         title="PDF Guides, Privacy Tutorials & Tech Deep Dives – PDF Toolkit Blog"
-        description="Learn how to merge, compress, sign, and optimize PDF files securely. Practical tutorials and technical deep dives into client-side WebAssembly document processing."
+        description="Practical tutorials for merging, compressing, signing, and working with PDF files in your browser."
         canonicalUrl="/blog"
         jsonLd={jsonLd}
       />
@@ -55,10 +55,10 @@ export default function BlogListPage() {
       <div className="card" style={{ marginBottom: 36, borderLeft: '4px solid var(--accent-primary)', background: 'var(--bg-secondary)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, color: 'var(--accent-primary)' }}>
           <ShieldCheck size={24} />
-          <strong style={{ fontSize: '1.1rem' }}>Zero-Knowledge Document Architecture</strong>
+          <strong style={{ fontSize: '1.1rem' }}>Browser-Based Document Processing</strong>
         </div>
         <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', marginBottom: 14 }}>
-          Every tutorial on this site demonstrates techniques using 100% in-browser WebAssembly computation. No file uploads, no tracking, and no external cloud servers.
+          Tutorials explain PDF tasks that run in the browser. Selected document data is not sent to a PDF-processing server; the site may still make other network requests, such as loading advertising or OCR resources.
         </p>
         <Link to="/blog/how-browser-based-pdf-processing-works" className="btn btn-secondary btn-sm">
           <span>Read Technical Architecture Explainer</span>

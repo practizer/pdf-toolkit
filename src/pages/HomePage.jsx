@@ -20,11 +20,10 @@ export default function HomePage({ onOpenSearch }) {
   ];
 
   const websiteSchema = {
-    "@context": "https://schema.org",
     "@type": "WebSite",
     "name": "PDF Toolkit",
     "url": "https://pdf-toolkit.bitsathy.in",
-    "description": "Free online PDF tools to merge, split, compress, convert, edit and organize PDF files. Secure browser-based processing. No uploads, registration or installation required.",
+    "description": "Free online PDF tools to merge, split, compress, convert, edit and organize PDF files. Selected documents are processed in your browser, without sending them to a PDF-processing server.",
     "potentialAction": {
       "@type": "SearchAction",
       "target": "https://pdf-toolkit.bitsathy.in/?q={search_term_string}",
@@ -33,13 +32,12 @@ export default function HomePage({ onOpenSearch }) {
   };
 
   const appSchema = {
-    "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "PDF Toolkit",
     "url": "https://pdf-toolkit.bitsathy.in",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "All modern web browsers",
-    "browserRequirements": "Requires JavaScript and WebAssembly support",
+    "browserRequirements": "Requires JavaScript and a modern web browser",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -51,9 +49,9 @@ export default function HomePage({ onOpenSearch }) {
     <div className="home-page animate-fade-in">
       <SEOHead 
         title="Free Online PDF Tools – Merge, Split, Compress & Convert PDF | PDF Toolkit"
-        description="Free online PDF tools to merge, split, compress, convert, edit and organize PDF files. Secure browser-based processing. No uploads, registration or installation required."
+        description="Free online PDF tools to merge, split, compress, convert, edit and organize PDF files. Selected documents are processed in your browser, without sending them to a PDF-processing server."
         canonicalUrl="https://pdf-toolkit.bitsathy.in/"
-        jsonLd={{ "@graph": [websiteSchema, appSchema] }}
+        jsonLd={{ "@context": "https://schema.org", "@graph": [websiteSchema, appSchema] }}
       />
 
       {/* Hero Section */}
@@ -62,7 +60,7 @@ export default function HomePage({ onOpenSearch }) {
           <div className="hero-privacy-badge-container">
             <span className="badge badge-privacy">
               <ShieldCheck size={14} />
-              100% Client-Side Processing &bull; Your files stay on your device
+              Browser-based PDF processing &bull; Files are not sent to a processing server
             </span>
           </div>
 
@@ -71,7 +69,7 @@ export default function HomePage({ onOpenSearch }) {
           </h1>
 
           <p className="hero-description">
-            Merge, split, compress, convert, and edit PDFs for free. Your files stay on your device. No uploads. No account required.
+            Merge, split, compress, convert, and edit PDFs for free. Selected documents are processed in your browser, without sending them to a PDF-processing server. No account is required.
           </p>
 
           <div className="hero-search-wrapper">
@@ -165,7 +163,7 @@ export default function HomePage({ onOpenSearch }) {
               <div className="arch-feature">
                 <div className="arch-icon"><Lock size={20} /></div>
                 <h3>Zero Server Uploads</h3>
-                <p>Documents are processed entirely inside browser memory using WebAssembly and client-side JavaScript. No file is ever transmitted over the network.</p>
+                <p>Selected documents are processed by browser-side code rather than sent to a PDF-processing server. The site may make separate network requests for advertising or other resources.</p>
               </div>
 
               <div className="arch-feature">

@@ -6,8 +6,8 @@ export default function PrivacyPage() {
   return (
     <div className="site-container page-text-layout animate-fade-in" style={{ padding: '36px 20px 64px' }}>
       <SEOHead 
-        title="Privacy Policy – PDF Toolkit (100% Client-Side Processing)"
-        description="PDF Toolkit Privacy Policy. Learn how our client-side architecture guarantees your documents never leave your browser."
+        title="Privacy Policy – Browser-Based PDF Processing | PDF Toolkit"
+        description="How PDF Toolkit processes selected files in the browser, what limits apply, and what third-party requests may occur."
         canonicalUrl="/privacy"
       />
       <Breadcrumbs items={[{ label: 'Privacy Policy' }]} />
@@ -22,10 +22,10 @@ export default function PrivacyPage() {
       <div className="card" style={{ marginBottom: 28, borderLeft: '4px solid var(--status-success)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, color: 'var(--status-success)' }}>
           <ShieldCheck size={22} />
-          <strong style={{ fontSize: '1.1rem' }}>Zero-Knowledge Document Architecture</strong>
+          <strong style={{ fontSize: '1.1rem' }}>Browser-Based Document Processing</strong>
         </div>
         <p>
-          At PDF Toolkit, we do not store, view, transmit, or log your documents. All file processing happens entirely inside your web browser’s memory sandbox. Your files are never sent over the network to any server.
+          Selected documents are read and processed by browser-side code. The application source contains no document-processing endpoint that receives PDF bytes. This describes document processing only: the site loads Google AdSense, and OCR may require runtime or language assets. Third-party resources can make network requests and are governed by their own privacy policies.
         </p>
       </div>
 
@@ -33,28 +33,28 @@ export default function PrivacyPage() {
         <section>
           <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>1. Document Processing</h2>
           <p>
-            When you select or drag a file into PDF Toolkit, the file is read into memory using browser File and Blob APIs. WebAssembly code running on your CPU manipulates the document. When complete, a direct browser download is generated. Once you close the tab, the in-memory data is immediately cleared.
+            When you select or drag a file into PDF Toolkit, browser File and Blob APIs provide the file data to the tool. PDF operations run in the browser, and a browser download is generated when processing is complete. Available memory and performance depend on your browser and device.
           </p>
         </section>
 
         <section>
           <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>2. Analytics and Telemetry</h2>
           <p>
-            We do not collect personal identifiers, document contents, filenames, or sensitive parameters. If basic anonymous traffic counters are enabled, they track only page URL views without recording user document data.
+            The application does not send document bytes or filenames to analytics in its document-processing flow. Google AdSense is loaded as a third-party service; its requests and data handling are subject to Google's privacy terms.
           </p>
         </section>
 
         <section>
           <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>3. Third-Party Services</h2>
           <p>
-            We do not utilize any cloud PDF processing APIs (such as AWS, Adobe Cloud, or external microservices). All code is bundled and served statically.
+            PDF processing is performed by browser-side code rather than a cloud PDF-processing API. The site also loads Google AdSense, and OCR may load runtime or language resources. These third-party requests are separate from processing your selected PDF and are governed by the providers' policies.
           </p>
         </section>
 
         <section>
           <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>4. Local Storage &amp; Cookies</h2>
           <p>
-            We do not store tracking cookies or personal profile data. The platform operates permanently in a dark mode interface for optimal readability and eye comfort.
+            PDF Toolkit does not require an account to use its tools. Third-party advertising may use cookies or similar technologies depending on provider settings and your browser; consult Google's privacy information and your browser controls for details.
           </p>
         </section>
       </div>

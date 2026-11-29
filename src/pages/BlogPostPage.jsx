@@ -120,7 +120,7 @@ export default function BlogPostPage() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 36, padding: '16px 20px', flexWrap: 'wrap', gap: 14 }}>
           <div>
             <strong style={{ fontSize: '1rem', display: 'block', marginBottom: 2 }}>Ready to try this in your browser?</strong>
-            <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Launch the free, private {article.targetToolName} with zero uploads.</span>
+            <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Open {article.targetToolName}; selected documents are processed in your browser rather than sent to a PDF-processing server.</span>
           </div>
           <Link to={`/${article.targetToolSlug}`} className="btn btn-primary btn-sm">
             <span>Open {article.targetToolName}</span>

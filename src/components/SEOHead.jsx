@@ -57,6 +57,8 @@ export default function SEOHead({ title, description, canonicalUrl, jsonLd, ogTy
     if (ogTypeMeta && ogType) ogTypeMeta.setAttribute('content', ogType);
 
     // 5. JSON-LD
+    document.getElementById('prerender-jsonld')?.remove();
+
     let scriptId = 'dynamic-jsonld';
     let scriptEl = document.getElementById(scriptId);
     if (jsonLd) {
