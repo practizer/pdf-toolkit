@@ -28,7 +28,8 @@ export default function Header({ onOpenSearch }) {
           <a href="/#convert" className="nav-link">Convert PDF</a>
           <a href="/#organize" className="nav-link">Organize PDF</a>
           <a href="/#edit" className="nav-link">Edit PDF</a>
-          <a href="/#security" className="nav-link">Security</a>
+          <Link to="/blog" className="nav-link">Guides</Link>
+          <Link to="/compare/ilovepdf" className="nav-link">vs iLovePDF</Link>
         </nav>
 
         {/* Right Actions */}
@@ -65,8 +66,9 @@ export default function Header({ onOpenSearch }) {
             <a href="/#convert" className="mobile-nav-link">Convert PDF</a>
             <a href="/#organize" className="mobile-nav-link">Organize PDF</a>
             <a href="/#edit" className="mobile-nav-link">Edit PDF</a>
-            <a href="/#security" className="mobile-nav-link">Security</a>
-            <a href="/#utilities" className="mobile-nav-link">PDF Utilities</a>
+            <Link to="/blog" className="mobile-nav-link">Guides &amp; Tutorials</Link>
+            <Link to="/compare/ilovepdf" className="mobile-nav-link">vs iLovePDF</Link>
+            <Link to="/about" className="mobile-nav-link">About &amp; Architecture</Link>
             <div className="mobile-privacy-badge">
               <ShieldCheck size={14} />
               <span>100% In-Browser &bull; Files never leave your device</span>

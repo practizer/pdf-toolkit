@@ -74,6 +74,17 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
+            <h4 className="footer-heading">Guides &amp; Compare</h4>
+            <ul className="footer-links">
+              <li><Link to="/blog">All PDF Guides</Link></li>
+              <li><Link to="/compare/ilovepdf">vs iLovePDF</Link></li>
+              <li><Link to="/compare/smallpdf">vs Smallpdf</Link></li>
+              <li><Link to="/compare/adobe-acrobat">vs Adobe Acrobat</Link></li>
+              <li><Link to="/blog/how-browser-based-pdf-processing-works">Wasm Architecture</Link></li>
+            </ul>
+          </div>
+
+          <div className="footer-col">
             <h4 className="footer-heading">Information</h4>
             <ul className="footer-links">
               <li><Link to="/about">About PDF Toolkit</Link></li>
@@ -95,6 +106,10 @@ export default function Footer() {
             <Link to="/terms">Terms</Link>
             <span>&bull;</span>
             <Link to="/about">Architecture</Link>
+            <span>&bull;</span>
+            <Link to="/blog">Guides</Link>
+            <span>&bull;</span>
+            <Link to="/compare/ilovepdf">Comparisons</Link>
           </div>
         </div>
       </div>

@@ -1,4 +1,28 @@
+# robots.txt for PDF Toolkit (https://pdf-toolkit.bitsathy.in)
 User-agent: *
 Allow: /
+
+# Explicit AI Search & Engine Crawlers
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+# Disallow private browser memory blobs or internal scratch endpoints
+Disallow: /blob:*
+Disallow: /*?*preview=false
 
 Sitemap: https://pdf-toolkit.bitsathy.in/sitemap.xml

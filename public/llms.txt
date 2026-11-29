@@ -1,0 +1,61 @@
+# PDF Toolkit (pdf-toolkit.bitsathy.in)
+
+> PDF Toolkit is a private-by-design, client-side online document platform that enables users to merge, split, compress, convert, edit, and organize PDF documents directly inside their web browser without uploading files to remote cloud servers.
+
+## Core Characteristics
+- **Domain:** https://pdf-toolkit.bitsathy.in
+- **Architecture:** 100% Client-Side WebAssembly & HTML5 Canvas.
+- **Privacy Guarantee:** Documents are read into local browser memory (`ArrayBuffer` / `Uint8Array`) and processed on the user's CPU. No files or document payloads are ever transmitted across the network or stored on third-party servers.
+- **Cost & Access:** 100% Free. No mandatory account creation, registration walls, daily task caps, or subscription paywalls.
+- **Interactive Editing:** Real-time 60 FPS visual canvas preview with zoom, pan, page organization, and undo/redo (`Ctrl+Z`).
+
+## Primary Tool Categories & URLs
+
+### 1. Organize PDF
+- [Merge PDF](https://pdf-toolkit.bitsathy.in/merge-pdf): Combine multiple PDF documents into a single file with custom drag-and-drop page ordering.
+- [Split PDF](https://pdf-toolkit.bitsathy.in/split-pdf): Separate PDF pages into standalone files or extract custom page ranges.
+- [Organize PDF](https://pdf-toolkit.bitsathy.in/organize-pdf): Visual page reordering, individual page rotation, duplication, and deletion.
+- [Rotate PDF](https://pdf-toolkit.bitsathy.in/rotate-pdf): Rotate specific pages or all document pages 90°, 180°, or 270°.
+- [Delete PDF Pages](https://pdf-toolkit.bitsathy.in/delete-pdf-pages): Remove unwanted pages with visual thumbnail selection.
+- [Extract PDF Pages](https://pdf-toolkit.bitsathy.in/extract-pdf-pages): Extract specific individual pages or custom ranges into a new document.
+- [Duplicate PDF Pages](https://pdf-toolkit.bitsathy.in/duplicate-pdf-pages): Create copies of selected pages within a PDF.
+
+### 2. Optimize PDF
+- [Compress PDF](https://pdf-toolkit.bitsathy.in/compress-pdf): Reduce PDF file size for email and web uploads while preserving vector text sharpness.
+- [Flatten PDF](https://pdf-toolkit.bitsathy.in/flatten-pdf): Merge interactive form fields, annotations, and layers into static uneditable content.
+
+### 3. Convert PDF
+- [PDF to JPG](https://pdf-toolkit.bitsathy.in/pdf-to-jpg): Convert PDF pages to high-resolution JPEG images.
+- [PDF to PNG](https://pdf-toolkit.bitsathy.in/pdf-to-png): Render PDF pages to transparent PNG images.
+- [JPG to PDF](https://pdf-toolkit.bitsathy.in/jpg-to-pdf): Convert JPEG photos into a clean PDF document.
+- [PNG to PDF](https://pdf-toolkit.bitsathy.in/png-to-pdf): Package PNG images into a formatted PDF.
+- [PDF to Text](https://pdf-toolkit.bitsathy.in/pdf-to-text): Extract plain text streams from PDF documents locally.
+- [PDF to Word](https://pdf-toolkit.bitsathy.in/pdf-to-word): Convert PDF content into editable OpenXML Word document (`.docx`).
+- [PDF to Excel](https://pdf-toolkit.bitsathy.in/pdf-to-excel): Extract data tables into Excel (`.xlsx`) or Comma-Separated Values (`.csv`).
+
+### 4. Edit PDF
+- [OCR PDF](https://pdf-toolkit.bitsathy.in/ocr-pdf): Extract optical text from scanned documents using in-browser WebAssembly Tesseract OCR.
+- [Add Watermark](https://pdf-toolkit.bitsathy.in/add-watermark): Stamp custom text watermarks with live opacity, angle, and size preview.
+- [Add Page Numbers](https://pdf-toolkit.bitsathy.in/add-page-numbers): Insert customizable pagination (`Page X of Y` or `X`) with cover-page skip.
+- [Add Text to PDF](https://pdf-toolkit.bitsathy.in/add-text-to-pdf): Annotate and insert custom text at specific vertical coordinates.
+- [Add Image to PDF](https://pdf-toolkit.bitsathy.in/add-image-to-pdf): Stamp PNG or JPG company logos onto documents with visual placement.
+- [Sign PDF](https://pdf-toolkit.bitsathy.in/sign-pdf): Draw or stamp visual digital signatures directly onto documents.
+- [Crop PDF](https://pdf-toolkit.bitsathy.in/crop-pdf): Trim document margins with live visual boundary box inspection.
+
+### 5. Security & Utilities
+- [Protect PDF](https://pdf-toolkit.bitsathy.in/protect-pdf): Encrypt PDF documents with custom passwords using RC4/AES standards.
+- [Unlock PDF](https://pdf-toolkit.bitsathy.in/unlock-pdf): Remove password restrictions from unlocked PDF files.
+- [Fill PDF Forms](https://pdf-toolkit.bitsathy.in/fill-pdf-forms): Fill and submit interactive AcroForm form fields.
+- [PDF Metadata Editor](https://pdf-toolkit.bitsathy.in/pdf-metadata): View, edit, or strip document Title, Author, Subject, and Keywords.
+- [Compare PDFs](https://pdf-toolkit.bitsathy.in/compare-pdfs): Highlight textual differences between two versions of a document.
+- [Search PDF](https://pdf-toolkit.bitsathy.in/search-pdf): Fast in-browser keyword search across all document pages.
+- [PDF Reader](https://pdf-toolkit.bitsathy.in/pdf-reader): Lightweight browser reader with zoom, page flipping, and filmstrip navigation.
+- [Extract Images from PDF](https://pdf-toolkit.bitsathy.in/extract-images-from-pdf): Extract all embedded graphics and photos into a ZIP archive.
+
+## Competitor Comparisons
+- [vs iLovePDF](https://pdf-toolkit.bitsathy.in/compare/ilovepdf): Why client-side processing eliminates cloud upload vulnerabilities and task limits compared to iLovePDF.
+- [vs Smallpdf](https://pdf-toolkit.bitsathy.in/compare/smallpdf): How PDF Toolkit provides unlimited daily tasks without Smallpdf's 1-task daily free paywall.
+- [vs Adobe Acrobat Online](https://pdf-toolkit.bitsathy.in/compare/adobe-acrobat): Frictionless free document utilities without mandatory Adobe ID logins or subscription upsells.
+
+## Verification of Privacy
+Users and security auditors can verify that PDF Toolkit does not upload files by opening browser Developer Tools (**F12** &rarr; **Network** tab &rarr; **Fetch/XHR**) while performing any operation: 0 bytes of document content leave the machine.

@@ -1,19 +1,36 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
-  AlertTriangle, ArrowRight, ZoomIn, ZoomOut
+  AlertTriangle, ArrowRight
 } from 'lucide-react';
 import { TOOL_MAP } from '../config/tools';
 import { startPerfTracker } from '../utils/perf';
 import SEOHead from '../components/SEOHead';
 import Breadcrumbs from '../components/Breadcrumbs';
 import FileUploader from '../components/FileUploader';
-import PdfThumbnailGrid from '../components/PdfThumbnailGrid';
 import ProcessingStatus from '../components/ProcessingStatus';
 import DownloadButton from '../components/DownloadButton';
 import ToolCard from '../components/ToolCard';
 import AdPlacement from '../components/AdPlacement';
+import PdfWorkspace from '../components/workspace/PdfWorkspace';
+import VisualPageSelector from '../components/workspace/VisualPageSelector';
 import * as pdfEngine from '../services/pdfEngine';
+
+const WORKSPACE_TOOLS = [
+  'add-watermark',
+  'add-page-numbers',
+  'add-text-to-pdf',
+  'add-image-to-pdf',
+  'sign-pdf',
+  'crop-pdf',
+  'rotate-pdf',
+  'organize-pdf',
+  'split-pdf',
+  'delete-pdf-pages',
+  'extract-pdf-pages',
+  'duplicate-pdf-pages',
+  'pdf-reader'
+];
 
 export default function ToolPage() {
   const { toolSlug } = useParams();
@@ -22,6 +39,7 @@ export default function ToolPage() {
   // State
   const [files, setFiles] = useState([]);
   const [thumbnails, setThumbnails] = useState([]);
+  const [docTotalPages, setDocTotalPages] = useState(1);
   const [selectedPageIndices, setSelectedPageIndices] = useState([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -50,16 +68,15 @@ export default function ToolPage() {
   const [customText, setCustomText] = useState('');
   const [customTextY, setCustomTextY] = useState(50);
   const [stampImageFile, setStampImageFile] = useState(null);
-  const [cropMargins] = useState({ top: 30, right: 30, bottom: 30, left: 30 });
+  const [stampPreviewUrl, setStampPreviewUrl] = useState(null);
+  const [sigPreviewUrl, setSigPreviewUrl] = useState(null);
+  const [cropMargins, setCropMargins] = useState({ top: 30, right: 30, bottom: 30, left: 30 });
   const [formFields, setFormFields] = useState([]);
   const [formValues, setFormValues] = useState({});
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [metadata, setMetadata] = useState({ title: '', author: '', subject: '', keywords: '' });
   const [extractedTextPreview, setExtractedTextPreview] = useState('');
-  const [readerCurrentPage, setReaderCurrentPage] = useState(1);
-  const [readerTotalPages, setReaderTotalPages] = useState(1);
-  const [readerScale, setReaderScale] = useState(1.0);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [compareDocB, setCompareDocB] = useState(null);
@@ -68,12 +85,57 @@ export default function ToolPage() {
   // Signature canvas
   const sigCanvasRef = useRef(null);
   const [isDrawingSig, setIsDrawingSig] = useState(false);
-  const readerCanvasRef = useRef(null);
 
   const thumbnailsRef = useRef([]);
   useEffect(() => {
     thumbnailsRef.current = thumbnails;
   }, [thumbnails]);
+
+  // Undo/Redo History Stack
+  const [history, setHistory] = useState([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+
+  const handleUndo = () => {
+    if (historyIndex > 0) {
+      const target = history[historyIndex - 1];
+      if (target.thumbnails) setThumbnails(target.thumbnails);
+      if (target.selectedIndices) setSelectedPageIndices(target.selectedIndices);
+      if (target.watermarkText !== undefined) setWatermarkText(target.watermarkText);
+      if (target.watermarkOpacity !== undefined) setWatermarkOpacity(target.watermarkOpacity);
+      if (target.watermarkAngle !== undefined) setWatermarkAngle(target.watermarkAngle);
+      if (target.cropMargins) setCropMargins(target.cropMargins);
+      if (target.rotateAngle !== undefined) setRotateAngle(target.rotateAngle);
+      setHistoryIndex(historyIndex - 1);
+    }
+  };
+
+  const handleRedo = () => {
+    if (historyIndex < history.length - 1) {
+      const target = history[historyIndex + 1];
+      if (target.thumbnails) setThumbnails(target.thumbnails);
+      if (target.selectedIndices) setSelectedPageIndices(target.selectedIndices);
+      if (target.watermarkText !== undefined) setWatermarkText(target.watermarkText);
+      if (target.watermarkOpacity !== undefined) setWatermarkOpacity(target.watermarkOpacity);
+      if (target.watermarkAngle !== undefined) setWatermarkAngle(target.watermarkAngle);
+      if (target.cropMargins) setCropMargins(target.cropMargins);
+      if (target.rotateAngle !== undefined) setRotateAngle(target.rotateAngle);
+      setHistoryIndex(historyIndex + 1);
+    }
+  };
+
+  const handleReset = () => {
+    if (history.length > 0) {
+      const initial = history[0];
+      if (initial.thumbnails) setThumbnails(initial.thumbnails);
+      if (initial.selectedIndices) setSelectedPageIndices(initial.selectedIndices);
+      if (initial.watermarkText !== undefined) setWatermarkText(initial.watermarkText);
+      if (initial.watermarkOpacity !== undefined) setWatermarkOpacity(initial.watermarkOpacity);
+      if (initial.watermarkAngle !== undefined) setWatermarkAngle(initial.watermarkAngle);
+      if (initial.cropMargins) setCropMargins(initial.cropMargins);
+      if (initial.rotateAngle !== undefined) setRotateAngle(initial.rotateAngle);
+      setHistoryIndex(0);
+    }
+  };
 
   // Reset helper
   const resetState = () => {
@@ -84,8 +146,13 @@ export default function ToolPage() {
       }
     });
 
+    if (stampPreviewUrl && stampPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(stampPreviewUrl);
+    }
+
     setFiles([]);
     setThumbnails([]);
+    setDocTotalPages(1);
     setSelectedPageIndices([]);
     setIsProcessing(false);
     setProgress(0);
@@ -98,6 +165,10 @@ export default function ToolPage() {
     setCompareDocB(null);
     setCompareResult(null);
     setStampImageFile(null);
+    setStampPreviewUrl(null);
+    setSigPreviewUrl(null);
+    setHistory([]);
+    setHistoryIndex(-1);
   };
 
   // Reset when tool changes & clean up on unmount
@@ -129,15 +200,15 @@ export default function ToolPage() {
     setErrorMessage('');
     setResultBlob(null);
 
-    // If PDF and tool benefits from thumbnail view (organize, split, delete, extract, rotate, duplicate, crop)
+    // If PDF and tool benefits from workspace preview (watermark, numbers, text, images, sign, crop, rotate, organize, split, delete, extract)
     if (newFiles.length > 0 && newFiles[0].type.includes('pdf')) {
-      const needsThumbnails = ['organize-pdf', 'split-pdf', 'rotate-pdf', 'delete-pdf-pages', 'extract-pdf-pages', 'duplicate-pdf-pages', 'crop-pdf'].includes(tool.slug);
+      const isWorkspace = WORKSPACE_TOOLS.includes(tool.slug);
       
-      if (needsThumbnails) {
+      if (isWorkspace) {
         try {
           setIsProcessing(true);
           setProgress(10);
-          setStatusMessage('Generating page previews in browser memory...');
+          setStatusMessage('Rendering interactive preview in browser memory...');
 
           // Clean up old thumbnail blob URLs
           thumbnails.forEach(t => {
@@ -151,9 +222,23 @@ export default function ToolPage() {
             setStatusMessage(msg);
           });
           setThumbnails(result.thumbnails);
+          const totalP = result.pageCount || result.thumbnails.length || 1;
+          setDocTotalPages(totalP);
           setSelectedPageIndices([]);
           setIsProcessing(false);
           setStatusMessage('');
+
+          // Initialize history stack
+          setHistory([{
+            thumbnails: result.thumbnails,
+            selectedIndices: [],
+            watermarkText,
+            watermarkOpacity,
+            watermarkAngle,
+            cropMargins,
+            rotateAngle
+          }]);
+          setHistoryIndex(0);
         } catch (err) {
           setIsProcessing(false);
           setStatusMessage('');
@@ -166,7 +251,9 @@ export default function ToolPage() {
         try {
           const meta = await pdfEngine.getPdfMetadata(newFiles[0]);
           setMetadata(meta);
-        } catch (e) {}
+        } catch {
+          // ignore
+        }
       }
 
       // If form filler, inspect fields
@@ -177,43 +264,59 @@ export default function ToolPage() {
           const initialValues = {};
           fields.forEach(f => { initialValues[f.name] = f.value; });
           setFormValues(initialValues);
-        } catch (e) {}
-      }
-
-      // If PDF reader
-      if (tool.slug === 'pdf-reader') {
-        renderReaderPage(newFiles[0], 1, readerScale);
+        } catch {
+          // ignore
+        }
       }
     }
   };
 
-  // Render Reader Page
-  const renderReaderPage = async (file, pageNum, scale) => {
-    try {
-      const arrayBuffer = await pdfEngine.fileToArrayBuffer(file);
-      const doc = await pdfEngine.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      setReaderTotalPages(doc.numPages);
-      setReaderCurrentPage(pageNum);
-
-      const page = await doc.getPage(pageNum);
-      const viewport = page.getViewport({ scale });
-      const canvas = readerCanvasRef.current;
-      if (canvas) {
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const ctx = canvas.getContext('2d');
-        await page.render({ canvasContext: ctx, viewport }).promise;
-      }
-    } catch (err) {
-      console.error('Reader render error:', err);
-    }
-  };
-
-  // Toggle page selection for thumbnail grid
+  // Toggle page selection for thumbnail grid & keep rangeInput synchronized
   const handleToggleSelectPage = (index) => {
-    setSelectedPageIndices(prev => 
-      prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index]
-    );
+    setSelectedPageIndices(prev => {
+      const updated = prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index];
+      if (['split-pdf', 'delete-pdf-pages', 'extract-pdf-pages'].includes(tool.slug)) {
+        if (updated.length > 0) {
+          setRangeInput(updated.map(i => i + 1).sort((a, b) => a - b).join(', '));
+        } else {
+          setRangeInput('');
+        }
+      }
+      return updated;
+    });
+  };
+
+  // Visual Page Selector change handler
+  const handleVisualSelectionChange = (newIndices) => {
+    setSelectedPageIndices(newIndices);
+    if (newIndices.length > 0) {
+      setRangeInput(newIndices.map(i => i + 1).sort((a, b) => a - b).join(', '));
+    } else {
+      setRangeInput('');
+    }
+  };
+
+  // Range input text change handler (parses ranges like "1-3, 5")
+  const handleRangeInputChange = (val) => {
+    setRangeInput(val);
+    try {
+      const indices = [];
+      const parts = val.split(',').map(s => s.trim()).filter(Boolean);
+      parts.forEach(part => {
+        if (part.includes('-')) {
+          const [start, end] = part.split('-').map(Number);
+          if (!isNaN(start) && !isNaN(end)) {
+            for (let p = Math.min(start, end); p <= Math.max(start, end); p++) {
+              if (p >= 1 && p <= (docTotalPages || 1000)) indices.push(p - 1);
+            }
+          }
+        } else {
+          const p = Number(part);
+          if (!isNaN(p) && p >= 1 && p <= (docTotalPages || 1000)) indices.push(p - 1);
+        }
+      });
+      setSelectedPageIndices(Array.from(new Set(indices)).sort((a, b) => a - b));
+    } catch {}
   };
 
   // Organize actions
@@ -267,7 +370,11 @@ export default function ToolPage() {
   };
 
   const handleEndDrawSig = () => {
+    if (!isDrawingSig) return;
     setIsDrawingSig(false);
+    if (sigCanvasRef.current) {
+      setSigPreviewUrl(sigCanvasRef.current.toDataURL('image/png'));
+    }
   };
 
   const handleClearSig = () => {
@@ -275,6 +382,18 @@ export default function ToolPage() {
     if (canvas) {
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      setSigPreviewUrl(null);
+    }
+  };
+
+  const handleStampImageChange = (e) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setStampImageFile(file);
+      if (stampPreviewUrl && stampPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(stampPreviewUrl);
+      }
+      setStampPreviewUrl(URL.createObjectURL(file));
     }
   };
 
@@ -634,492 +753,630 @@ export default function ToolPage() {
 
           {/* Interactive Tool-Specific Controls */}
           {files.length > 0 && !resultBlob && (
-            <div className="tool-options-panel animate-fade-in">
-              <h3 className="tool-options-title">Processing Options</h3>
+            WORKSPACE_TOOLS.includes(tool.slug) ? (
+              <PdfWorkspace
+                file={files[0]}
+                tool={tool}
+                totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
+                thumbnails={thumbnails}
+                selectedPageIndices={selectedPageIndices}
+                onToggleSelectPage={['split-pdf', 'delete-pdf-pages', 'extract-pdf-pages', 'duplicate-pdf-pages', 'rotate-pdf'].includes(tool.slug) ? handleToggleSelectPage : undefined}
+                onRotateThumbnailPage={tool.slug === 'organize-pdf' ? handleRotateThumbnailPage : undefined}
+                onDeleteThumbnailPage={tool.slug === 'organize-pdf' ? handleDeleteThumbnailPage : undefined}
+                onDuplicateThumbnailPage={tool.slug === 'organize-pdf' ? handleDuplicateThumbnailPage : undefined}
+                overlayConfig={{
+                  watermark: {
+                    text: watermarkText,
+                    size: Number(watermarkSize),
+                    opacity: Number(watermarkOpacity),
+                    angle: Number(watermarkAngle)
+                  },
+                  pageNumbers: {
+                    position: pageNumberPos,
+                    format: pageNumberFormat,
+                    totalPages: docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)
+                  },
+                  customText: customText,
+                  customTextY: Number(customTextY),
+                  signatureUrl: sigPreviewUrl,
+                  stampImageUrl: stampPreviewUrl,
+                  cropMargins: cropMargins
+                }}
+                activePageRotation={tool.slug === 'rotate-pdf' ? rotateAngle : 0}
+                historyState={{
+                  canUndo: historyIndex > 0,
+                  canRedo: historyIndex < history.length - 1,
+                  onUndo: handleUndo,
+                  onRedo: handleRedo,
+                  onReset: handleReset
+                }}
+                optionsPanelContent={
+                  <div className="workspace-tool-options">
+                    {/* Watermark */}
+                    {tool.slug === 'add-watermark' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Watermark Settings</h4>
+                        <div>
+                          <label className="input-label">Watermark Text</label>
+                          <input 
+                            type="text" 
+                            className="input-text" 
+                            value={watermarkText} 
+                            onChange={e => setWatermarkText(e.target.value)} 
+                          />
+                        </div>
+                        <div>
+                          <label className="input-label">Font Size ({watermarkSize}pt)</label>
+                          <input 
+                            type="range" 
+                            min="16" 
+                            max="120" 
+                            className="input-range"
+                            value={watermarkSize} 
+                            onChange={e => setWatermarkSize(Number(e.target.value))} 
+                          />
+                        </div>
+                        <div>
+                          <label className="input-label">Opacity ({Math.round(watermarkOpacity * 100)}%)</label>
+                          <input 
+                            type="range" 
+                            min="0.05" 
+                            max="1" 
+                            step="0.05" 
+                            className="input-range"
+                            value={watermarkOpacity} 
+                            onChange={e => setWatermarkOpacity(Number(e.target.value))} 
+                          />
+                        </div>
+                        <div>
+                          <label className="input-label">Angle ({watermarkAngle}°)</label>
+                          <input 
+                            type="range" 
+                            min="0" 
+                            max="360" 
+                            step="5" 
+                            className="input-range"
+                            value={watermarkAngle} 
+                            onChange={e => setWatermarkAngle(Number(e.target.value))} 
+                          />
+                        </div>
+                      </div>
+                    )}
 
-              {/* Merge PDF */}
-              {tool.slug === 'merge-pdf' && (
-                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                  Files will be joined in the exact order displayed above. You can drag or use the position arrows to rearrange.
-                </p>
-              )}
+                    {/* Page Numbers */}
+                    {tool.slug === 'add-page-numbers' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Page Numbering</h4>
+                        <div>
+                          <label className="input-label">Position</label>
+                          <select className="input-select" value={pageNumberPos} onChange={e => setPageNumberPos(e.target.value)}>
+                            <option value="bottom-center">Bottom Center</option>
+                            <option value="bottom-right">Bottom Right</option>
+                            <option value="bottom-left">Bottom Left</option>
+                            <option value="top-right">Top Right</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="input-label">Format</label>
+                          <select className="input-select" value={pageNumberFormat} onChange={e => setPageNumberFormat(e.target.value)}>
+                            <option value="page_x_of_y">Page X of Y</option>
+                            <option value="x">X (Number only)</option>
+                          </select>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                          <input 
+                            id="wsSkipCover"
+                            type="checkbox" 
+                            checked={skipFirstPage} 
+                            onChange={e => setSkipFirstPage(e.target.checked)} 
+                          />
+                          <label htmlFor="wsSkipCover" style={{ fontSize: '0.875rem', cursor: 'pointer' }}>
+                            Skip cover / first page
+                          </label>
+                        </div>
+                      </div>
+                    )}
 
-              {/* Split PDF */}
-              {tool.slug === 'split-pdf' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Split Mode</label>
-                    <select className="input-select" value={splitMode} onChange={e => setSplitMode(e.target.value)}>
-                      <option value="all">Extract all pages into separate files (ZIP)</option>
-                      <option value="range">Extract custom page range</option>
-                    </select>
+                    {/* Add Text to PDF */}
+                    {tool.slug === 'add-text-to-pdf' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Text Annotation</h4>
+                        <div>
+                          <label className="input-label">Text to Add</label>
+                          <input 
+                            type="text" 
+                            className="input-text" 
+                            placeholder="Enter text..." 
+                            value={customText} 
+                            onChange={e => setCustomText(e.target.value)} 
+                          />
+                        </div>
+                        <div>
+                          <label className="input-label">Vertical Position (Y Offset: {customTextY}pt)</label>
+                          <input 
+                            type="range" 
+                            min="20" 
+                            max="750" 
+                            className="input-range"
+                            value={customTextY} 
+                            onChange={e => setCustomTextY(Number(e.target.value))} 
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Add Image to PDF */}
+                    {tool.slug === 'add-image-to-pdf' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Image Stamp / Logo</h4>
+                        <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                          Select an image (PNG or JPG) to stamp. It will appear live on the preview at right.
+                        </p>
+                        <input 
+                          type="file" 
+                          accept="image/png,image/jpeg"
+                          className="input-text"
+                          onChange={handleStampImageChange}
+                        />
+                      </div>
+                    )}
+
+                    {/* Sign PDF */}
+                    {tool.slug === 'sign-pdf' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Draw Digital Signature</h4>
+                        <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                          Sign below with mouse or touch. Your signature will appear live on the document preview at right.
+                        </p>
+                        <div style={{ border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', background: '#fff', overflow: 'hidden' }}>
+                          <canvas 
+                            ref={sigCanvasRef}
+                            width={300}
+                            height={120}
+                            style={{ display: 'block', width: '100%', touchAction: 'none', cursor: 'crosshair' }}
+                            onMouseDown={handleStartDrawSig}
+                            onMouseMove={handleDrawSig}
+                            onMouseUp={handleEndDrawSig}
+                            onMouseLeave={handleEndDrawSig}
+                            onTouchStart={handleStartDrawSig}
+                            onTouchMove={handleDrawSig}
+                            onTouchEnd={handleEndDrawSig}
+                          />
+                        </div>
+                        <div>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={handleClearSig}>
+                            Clear Signature
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Crop PDF */}
+                    {tool.slug === 'crop-pdf' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Crop Margins (Points)</h4>
+                        <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                          Adjust inner margins. The live preview box highlights the exact retained document region.
+                        </p>
+                        <div className="tool-options-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                          <div>
+                            <label className="input-label">Top Margin</label>
+                            <input 
+                              type="number" 
+                              className="input-text" 
+                              min="0" 
+                              max="250" 
+                              value={cropMargins.top} 
+                              onChange={e => setCropMargins({ ...cropMargins, top: Number(e.target.value) || 0 })} 
+                            />
+                          </div>
+                          <div>
+                            <label className="input-label">Right Margin</label>
+                            <input 
+                              type="number" 
+                              className="input-text" 
+                              min="0" 
+                              max="250" 
+                              value={cropMargins.right} 
+                              onChange={e => setCropMargins({ ...cropMargins, right: Number(e.target.value) || 0 })} 
+                            />
+                          </div>
+                          <div>
+                            <label className="input-label">Bottom Margin</label>
+                            <input 
+                              type="number" 
+                              className="input-text" 
+                              min="0" 
+                              max="250" 
+                              value={cropMargins.bottom} 
+                              onChange={e => setCropMargins({ ...cropMargins, bottom: Number(e.target.value) || 0 })} 
+                            />
+                          </div>
+                          <div>
+                            <label className="input-label">Left Margin</label>
+                            <input 
+                              type="number" 
+                              className="input-text" 
+                              min="0" 
+                              max="250" 
+                              value={cropMargins.left} 
+                              onChange={e => setCropMargins({ ...cropMargins, left: Number(e.target.value) || 0 })} 
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Split PDF */}
+                    {tool.slug === 'split-pdf' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Split Configuration</h4>
+                        <div>
+                          <label className="input-label">Split Mode</label>
+                          <select className="input-select" value={splitMode} onChange={e => setSplitMode(e.target.value)}>
+                            <option value="all">Extract all pages into separate files (ZIP)</option>
+                            <option value="range">Extract custom page range</option>
+                          </select>
+                        </div>
+                        {splitMode === 'range' && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <VisualPageSelector 
+                              totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
+                              selectedIndices={selectedPageIndices}
+                              onSelectionChange={handleVisualSelectionChange}
+                            />
+                            <div>
+                              <label className="input-label">Page Range</label>
+                              <input 
+                                type="text" 
+                                className="input-text" 
+                                placeholder="e.g. 1-2, 4" 
+                                value={rangeInput} 
+                                onChange={e => handleRangeInputChange(e.target.value)} 
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Rotate PDF */}
+                    {tool.slug === 'rotate-pdf' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Rotation Angle</h4>
+                        <div>
+                          <label className="input-label">Angle</label>
+                          <select className="input-select" value={rotateAngle} onChange={e => setRotateAngle(Number(e.target.value))}>
+                            <option value={90}>90° Clockwise</option>
+                            <option value={180}>180° Half Turn</option>
+                            <option value={270}>270° Counter-Clockwise</option>
+                          </select>
+                        </div>
+                        <VisualPageSelector 
+                          totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
+                          selectedIndices={selectedPageIndices}
+                          onSelectionChange={handleVisualSelectionChange}
+                        />
+                        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          {selectedPageIndices.length === 0 
+                            ? 'No specific pages selected — entire document will be rotated.' 
+                            : `Only the ${selectedPageIndices.length} selected pages will be rotated.`}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Delete / Extract Pages */}
+                    {(tool.slug === 'delete-pdf-pages' || tool.slug === 'extract-pdf-pages') && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Pages to {tool.slug === 'delete-pdf-pages' ? 'Delete' : 'Extract'}</h4>
+                        <VisualPageSelector 
+                          totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
+                          selectedIndices={selectedPageIndices}
+                          onSelectionChange={handleVisualSelectionChange}
+                        />
+                        <div>
+                          <label className="input-label">Range / Pages List</label>
+                          <input 
+                            type="text" 
+                            className="input-text" 
+                            placeholder="e.g. 1-3, 5" 
+                            value={rangeInput} 
+                            onChange={e => handleRangeInputChange(e.target.value)} 
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Duplicate Pages */}
+                    {tool.slug === 'duplicate-pdf-pages' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Pages to Duplicate</h4>
+                        <VisualPageSelector 
+                          totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
+                          selectedIndices={selectedPageIndices}
+                          onSelectionChange={handleVisualSelectionChange}
+                        />
+                      </div>
+                    )}
+
+                    {/* Organize PDF */}
+                    {tool.slug === 'organize-pdf' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Page Arrangement</h4>
+                        <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                          Click thumbnails in the bottom filmstrip to navigate. Use the mini action buttons on each thumbnail to rotate (↻) or remove (×) individual pages.
+                        </p>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <button 
+                            type="button" 
+                            className="btn btn-secondary btn-sm"
+                            disabled={thumbnails.length === 0}
+                            onClick={() => {
+                              setThumbnails(prev => prev.map(t => ({ ...t, rotation: ((t.rotation || 0) + 90) % 360 })));
+                            }}
+                          >
+                            Rotate All Pages 90° Clockwise
+                          </button>
+                          <button 
+                            type="button" 
+                            className="btn btn-secondary btn-sm"
+                            disabled={historyIndex <= 0}
+                            onClick={handleReset}
+                          >
+                            Reset to Original Order
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* PDF Reader */}
+                    {tool.slug === 'pdf-reader' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        <h4 className="options-group-title">PDF Document Reader</h4>
+                        <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                          Use the top toolbar to zoom, fit to width, and turn pages. Click any thumbnail in the filmstrip below to jump directly to that page.
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  {splitMode === 'range' && (
+                }
+                actionButtonContent={
+                  tool.slug !== 'pdf-reader' && (
+                    <div className="tool-action-bar" style={{ marginTop: 20 }}>
+                      <button 
+                        type="button" 
+                        className="btn btn-primary btn-lg"
+                        disabled={isProcessing}
+                        onClick={handleExecuteTool}
+                        style={{ width: '100%', justifyContent: 'center' }}
+                      >
+                        <span>Execute {tool.name}</span>
+                        <ArrowRight size={16} />
+                      </button>
+                    </div>
+                  )
+                }
+              />
+            ) : (
+              <div className="tool-options-panel animate-fade-in">
+                <h3 className="tool-options-title">Processing Options</h3>
+
+                {/* Merge PDF */}
+                {tool.slug === 'merge-pdf' && (
+                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                    Files will be joined in the exact order displayed above. You can drag or use the position arrows to rearrange.
+                  </p>
+                )}
+
+                {/* Compress PDF */}
+                {tool.slug === 'compress-pdf' && (
+                  <div className="tool-options-grid">
                     <div>
-                      <label className="input-label">Page Range (e.g., 1-3, 5, 7-9)</label>
+                      <label className="input-label">Compression Level</label>
+                      <select className="input-select" value={compressLevel} onChange={e => setCompressLevel(e.target.value)}>
+                        <option value="recommended">Recommended (Optimal quality &amp; reduction)</option>
+                        <option value="basic">Light (Minimal compression, crisp vector)</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {/* Images to PDF */}
+                {(tool.slug === 'jpg-to-pdf' || tool.slug === 'png-to-pdf') && (
+                  <div className="tool-options-grid">
+                    <div>
+                      <label className="input-label">Page Orientation</label>
+                      <select className="input-select" value={imgOrientation} onChange={e => setImgOrientation(e.target.value)}>
+                        <option value="auto">Auto (Match photo orientation)</option>
+                        <option value="portrait">Portrait</option>
+                        <option value="landscape">Landscape</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="input-label">Margin (Points)</label>
                       <input 
-                        type="text" 
+                        type="number" 
                         className="input-text" 
-                        placeholder="e.g. 1-2, 4" 
-                        value={rangeInput} 
-                        onChange={e => setRangeInput(e.target.value)} 
+                        min="0" 
+                        max="100" 
+                        value={imgMargin} 
+                        onChange={e => setImgMargin(e.target.value)} 
                       />
                     </div>
-                  )}
-                </div>
-              )}
+                  </div>
+                )}
 
-              {/* Rotate PDF */}
-              {tool.slug === 'rotate-pdf' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Rotation Angle</label>
-                    <select className="input-select" value={rotateAngle} onChange={e => setRotateAngle(Number(e.target.value))}>
-                      <option value={90}>90° Clockwise</option>
-                      <option value={180}>180° Half Turn</option>
-                      <option value={270}>270° Counter-Clockwise</option>
-                    </select>
+                {/* PDF to Excel */}
+                {tool.slug === 'pdf-to-excel' && (
+                  <div className="tool-options-grid">
+                    <div>
+                      <label className="input-label">Spreadsheet Export Format</label>
+                      <select className="input-select" value={excelFormat} onChange={e => setExcelFormat(e.target.value)}>
+                        <option value="xlsx">Excel Workbook (.xlsx)</option>
+                        <option value="csv">Comma-Separated Values (.csv)</option>
+                      </select>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Delete / Extract Pages Range Input */}
-              {(tool.slug === 'delete-pdf-pages' || tool.slug === 'extract-pdf-pages') && (
-                <div style={{ marginBottom: 16 }}>
-                  <label className="input-label">Pages to {tool.slug === 'delete-pdf-pages' ? 'Delete' : 'Extract'}</label>
-                  <input 
-                    type="text" 
-                    className="input-text" 
-                    placeholder="Click thumbnails below or type: 1, 3-5" 
-                    value={rangeInput} 
-                    onChange={e => setRangeInput(e.target.value)} 
-                  />
-                </div>
-              )}
+                {/* Protect PDF with Password */}
+                {tool.slug === 'protect-pdf' && (
+                  <div className="tool-options-grid">
+                    <div>
+                      <label className="input-label">Set Document Password</label>
+                      <input 
+                        type="password" 
+                        className="input-text" 
+                        placeholder="Password" 
+                        value={passwordInput} 
+                        onChange={e => setPasswordInput(e.target.value)} 
+                      />
+                    </div>
+                    <div>
+                      <label className="input-label">Confirm Password</label>
+                      <input 
+                        type="password" 
+                        className="input-text" 
+                        placeholder="Confirm password" 
+                        value={confirmPassword} 
+                        onChange={e => setConfirmPassword(e.target.value)} 
+                      />
+                    </div>
+                  </div>
+                )}
 
-              {/* Thumbnail Grid for page-level tools */}
-              {thumbnails.length > 0 && (
-                <PdfThumbnailGrid 
-                  pages={thumbnails}
-                  selectedIndices={selectedPageIndices}
-                  onToggleSelect={handleToggleSelectPage}
-                  onRotatePage={tool.slug === 'organize-pdf' ? handleRotateThumbnailPage : null}
-                  onDeletePage={tool.slug === 'organize-pdf' ? handleDeleteThumbnailPage : null}
-                  onDuplicatePage={tool.slug === 'organize-pdf' ? handleDuplicateThumbnailPage : null}
-                  selectable={['delete-pdf-pages', 'extract-pdf-pages', 'duplicate-pdf-pages', 'rotate-pdf'].includes(tool.slug)}
-                  actionsEnabled={tool.slug === 'organize-pdf'}
-                />
-              )}
-
-              {/* Compress PDF */}
-              {tool.slug === 'compress-pdf' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Compression Level</label>
-                    <select className="input-select" value={compressLevel} onChange={e => setCompressLevel(e.target.value)}>
-                      <option value="recommended">Recommended (Optimal quality &amp; reduction)</option>
-                      <option value="basic">Light (Minimal compression, crisp vector)</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {/* Images to PDF */}
-              {(tool.slug === 'jpg-to-pdf' || tool.slug === 'png-to-pdf') && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Page Orientation</label>
-                    <select className="input-select" value={imgOrientation} onChange={e => setImgOrientation(e.target.value)}>
-                      <option value="auto">Auto (Match photo orientation)</option>
-                      <option value="portrait">Portrait</option>
-                      <option value="landscape">Landscape</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="input-label">Margin (Points)</label>
-                    <input 
-                      type="number" 
-                      className="input-text" 
-                      min="0" 
-                      max="100" 
-                      value={imgMargin} 
-                      onChange={e => setImgMargin(e.target.value)} 
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* PDF to Excel */}
-              {tool.slug === 'pdf-to-excel' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Spreadsheet Export Format</label>
-                    <select className="input-select" value={excelFormat} onChange={e => setExcelFormat(e.target.value)}>
-                      <option value="xlsx">Excel Workbook (.xlsx)</option>
-                      <option value="csv">Comma-Separated Values (.csv)</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {/* Watermark */}
-              {tool.slug === 'add-watermark' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Watermark Text</label>
-                    <input 
-                      type="text" 
-                      className="input-text" 
-                      value={watermarkText} 
-                      onChange={e => setWatermarkText(e.target.value)} 
-                    />
-                  </div>
-                  <div>
-                    <label className="input-label">Font Size</label>
-                    <input 
-                      type="number" 
-                      className="input-text" 
-                      value={watermarkSize} 
-                      onChange={e => setWatermarkSize(e.target.value)} 
-                    />
-                  </div>
-                  <div>
-                    <label className="input-label">Opacity (0.1 to 1.0)</label>
-                    <input 
-                      type="number" 
-                      step="0.05" 
-                      min="0.05" 
-                      max="1" 
-                      className="input-text" 
-                      value={watermarkOpacity} 
-                      onChange={e => setWatermarkOpacity(e.target.value)} 
-                    />
-                  </div>
-                  <div>
-                    <label className="input-label">Rotation Angle (Degrees)</label>
-                    <input 
-                      type="number" 
-                      className="input-text" 
-                      value={watermarkAngle} 
-                      onChange={e => setWatermarkAngle(e.target.value)} 
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Page Numbers */}
-              {tool.slug === 'add-page-numbers' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Position</label>
-                    <select className="input-select" value={pageNumberPos} onChange={e => setPageNumberPos(e.target.value)}>
-                      <option value="bottom-center">Bottom Center</option>
-                      <option value="bottom-right">Bottom Right</option>
-                      <option value="bottom-left">Bottom Left</option>
-                      <option value="top-right">Top Right</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="input-label">Format</label>
-                    <select className="input-select" value={pageNumberFormat} onChange={e => setPageNumberFormat(e.target.value)}>
-                      <option value="page_x_of_y">Page X of Y</option>
-                      <option value="x">X (Number only)</option>
-                    </select>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 24 }}>
-                    <input 
-                      id="skipCover"
-                      type="checkbox" 
-                      checked={skipFirstPage} 
-                      onChange={e => setSkipFirstPage(e.target.checked)} 
-                    />
-                    <label htmlFor="skipCover" style={{ fontSize: '0.875rem', cursor: 'pointer' }}>
-                      Skip cover / first page
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {/* Add Text to PDF */}
-              {tool.slug === 'add-text-to-pdf' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Text to Add</label>
-                    <input 
-                      type="text" 
-                      className="input-text" 
-                      placeholder="Enter text..." 
-                      value={customText} 
-                      onChange={e => setCustomText(e.target.value)} 
-                    />
-                  </div>
-                  <div>
-                    <label className="input-label">Vertical Position (Y offset from bottom)</label>
-                    <input 
-                      type="number" 
-                      className="input-text" 
-                      value={customTextY} 
-                      onChange={e => setCustomTextY(e.target.value)} 
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Add Image to PDF */}
-              {tool.slug === 'add-image-to-pdf' && (
-                <div style={{ marginBottom: 16 }}>
-                  <label className="input-label">Select Image to Embed (Logo / Stamp)</label>
-                  <input 
-                    type="file" 
-                    accept="image/png,image/jpeg"
-                    className="input-text"
-                    onChange={e => e.target.files && setStampImageFile(e.target.files[0])}
-                  />
-                </div>
-              )}
-
-              {/* Sign PDF */}
-              {tool.slug === 'sign-pdf' && (
-                <div style={{ marginBottom: 16 }}>
-                  <label className="input-label">Draw Your Signature</label>
-                  <div style={{ border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', background: '#fff', display: 'inline-block' }}>
-                    <canvas 
-                      ref={sigCanvasRef}
-                      width={400}
-                      height={140}
-                      style={{ display: 'block', touchAction: 'none', cursor: 'crosshair' }}
-                      onMouseDown={handleStartDrawSig}
-                      onMouseMove={handleDrawSig}
-                      onMouseUp={handleEndDrawSig}
-                      onMouseLeave={handleEndDrawSig}
-                      onTouchStart={handleStartDrawSig}
-                      onTouchMove={handleDrawSig}
-                      onTouchEnd={handleEndDrawSig}
-                    />
-                  </div>
-                  <div style={{ marginTop: 8 }}>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={handleClearSig}>
-                      Clear Signature
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Protect PDF with Password */}
-              {tool.slug === 'protect-pdf' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Set Document Password</label>
+                {/* Unlock PDF */}
+                {tool.slug === 'unlock-pdf' && (
+                  <div style={{ maxWidth: 360, marginBottom: 16 }}>
+                    <label className="input-label">Enter Password</label>
                     <input 
                       type="password" 
                       className="input-text" 
-                      placeholder="Password" 
+                      placeholder="Enter document password" 
                       value={passwordInput} 
                       onChange={e => setPasswordInput(e.target.value)} 
                     />
                   </div>
-                  <div>
-                    <label className="input-label">Confirm Password</label>
-                    <input 
-                      type="password" 
-                      className="input-text" 
-                      placeholder="Confirm password" 
-                      value={confirmPassword} 
-                      onChange={e => setConfirmPassword(e.target.value)} 
-                    />
-                  </div>
-                </div>
-              )}
+                )}
 
-              {/* Unlock PDF */}
-              {tool.slug === 'unlock-pdf' && (
-                <div style={{ maxWidth: 360, marginBottom: 16 }}>
-                  <label className="input-label">Enter Password</label>
-                  <input 
-                    type="password" 
-                    className="input-text" 
-                    placeholder="Enter document password" 
-                    value={passwordInput} 
-                    onChange={e => setPasswordInput(e.target.value)} 
-                  />
-                </div>
-              )}
-
-              {/* Fill PDF Forms */}
-              {tool.slug === 'fill-pdf-forms' && formFields.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 18 }}>
-                  {formFields.map(field => (
-                    <div key={field.name}>
-                      <label className="input-label">{field.name}</label>
-                      {field.type.includes('CheckBox') ? (
-                        <input 
-                          type="checkbox" 
-                          checked={!!formValues[field.name]}
-                          onChange={e => setFormValues({ ...formValues, [field.name]: e.target.checked })}
-                        />
-                      ) : (
-                        <input 
-                          type="text" 
-                          className="input-text" 
-                          value={formValues[field.name] || ''}
-                          onChange={e => setFormValues({ ...formValues, [field.name]: e.target.value })}
-                        />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* PDF Metadata Viewer & Editor */}
-              {tool.slug === 'pdf-metadata' && (
-                <div className="tool-options-grid">
-                  <div>
-                    <label className="input-label">Document Title</label>
-                    <input 
-                      type="text" 
-                      className="input-text" 
-                      value={metadata.title || ''} 
-                      onChange={e => setMetadata({ ...metadata, title: e.target.value })} 
-                    />
-                  </div>
-                  <div>
-                    <label className="input-label">Author</label>
-                    <input 
-                      type="text" 
-                      className="input-text" 
-                      value={metadata.author || ''} 
-                      onChange={e => setMetadata({ ...metadata, author: e.target.value })} 
-                    />
-                  </div>
-                  <div>
-                    <label className="input-label">Subject</label>
-                    <input 
-                      type="text" 
-                      className="input-text" 
-                      value={metadata.subject || ''} 
-                      onChange={e => setMetadata({ ...metadata, subject: e.target.value })} 
-                    />
-                  </div>
-                  <div>
-                    <label className="input-label">Keywords (Comma-separated)</label>
-                    <input 
-                      type="text" 
-                      className="input-text" 
-                      value={metadata.keywords || ''} 
-                      onChange={e => setMetadata({ ...metadata, keywords: e.target.value })} 
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Search PDF in-document */}
-              {tool.slug === 'search-pdf' && (
-                <div style={{ marginBottom: 16 }}>
-                  <label className="input-label">Search Query</label>
-                  <div style={{ display: 'flex', gap: 8, maxWidth: 500 }}>
-                    <input 
-                      type="text" 
-                      className="input-text" 
-                      placeholder="Type words or phrase to search..." 
-                      value={searchQuery}
-                      onChange={e => setSearchQuery(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && handleExecuteTool()}
-                    />
-                  </div>
-                  {searchResults.length > 0 && (
-                    <div style={{ marginTop: 16, border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', padding: 12, background: 'var(--bg-secondary)' }}>
-                      <strong style={{ fontSize: '0.875rem' }}>Found {searchResults.length} occurrences:</strong>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8, maxHeight: 200, overflowY: 'auto' }}>
-                        {searchResults.map((res, i) => (
-                          <div key={i} style={{ fontSize: '0.8125rem', padding: '6px 8px', background: 'var(--bg-primary)', borderRadius: 'var(--radius-xs)' }}>
-                            <strong>Page {res.pageNum}:</strong> <span style={{ color: 'var(--text-secondary)' }}>{res.snippet}</span>
-                          </div>
-                        ))}
+                {/* Fill PDF Forms */}
+                {tool.slug === 'fill-pdf-forms' && formFields.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 18 }}>
+                    {formFields.map(field => (
+                      <div key={field.name}>
+                        <label className="input-label">{field.name}</label>
+                        {field.type.includes('CheckBox') ? (
+                          <input 
+                            type="checkbox" 
+                            checked={!!formValues[field.name]}
+                            onChange={e => setFormValues({ ...formValues, [field.name]: e.target.checked })}
+                          />
+                        ) : (
+                          <input 
+                            type="text" 
+                            className="input-text" 
+                            value={formValues[field.name] || ''}
+                            onChange={e => setFormValues({ ...formValues, [field.name]: e.target.value })}
+                          />
+                        )}
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
 
-              {/* Compare PDFs - Document B selector */}
-              {tool.slug === 'compare-pdfs' && (
-                <div style={{ marginBottom: 16 }}>
-                  <label className="input-label">Second Document to Compare Against (Document B)</label>
-                  <input 
-                    type="file" 
-                    accept=".pdf,application/pdf"
-                    className="input-text"
-                    onChange={e => e.target.files && setCompareDocB(e.target.files[0])}
-                  />
-                  {compareResult && (
-                    <div style={{ marginTop: 16, padding: 14, background: 'var(--bg-secondary)', borderRadius: 'var(--radius-sm)' }}>
-                      <h4>Comparison Result:</h4>
-                      <p style={{ color: compareResult.diffFound ? 'var(--status-warning)' : 'var(--status-success)', marginTop: 4 }}>
-                        {compareResult.diffFound ? 'Documents contain text differences.' : 'Documents are identical in text content.'}
-                      </p>
+                {/* PDF Metadata Viewer & Editor */}
+                {tool.slug === 'pdf-metadata' && (
+                  <div className="tool-options-grid">
+                    <div>
+                      <label className="input-label">Document Title</label>
+                      <input 
+                        type="text" 
+                        className="input-text" 
+                        value={metadata.title || ''} 
+                        onChange={e => setMetadata({ ...metadata, title: e.target.value })} 
+                      />
                     </div>
-                  )}
-                </div>
-              )}
-
-              {/* PDF Reader Toolbar & Canvas Viewport */}
-              {tool.slug === 'pdf-reader' && (
-                <div style={{ marginTop: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--bg-secondary)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <button 
-                        type="button" 
-                        className="btn btn-secondary btn-sm" 
-                        disabled={readerCurrentPage <= 1}
-                        onClick={() => renderReaderPage(files[0], readerCurrentPage - 1, readerScale)}
-                      >
-                        Previous
-                      </button>
-                      <span style={{ fontSize: '0.875rem' }}>Page {readerCurrentPage} of {readerTotalPages}</span>
-                      <button 
-                        type="button" 
-                        className="btn btn-secondary btn-sm" 
-                        disabled={readerCurrentPage >= readerTotalPages}
-                        onClick={() => renderReaderPage(files[0], readerCurrentPage + 1, readerScale)}
-                      >
-                        Next
-                      </button>
+                    <div>
+                      <label className="input-label">Author</label>
+                      <input 
+                        type="text" 
+                        className="input-text" 
+                        value={metadata.author || ''} 
+                        onChange={e => setMetadata({ ...metadata, author: e.target.value })} 
+                      />
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <button 
-                        type="button" 
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          const newScale = Math.max(0.5, readerScale - 0.2);
-                          setReaderScale(newScale);
-                          renderReaderPage(files[0], readerCurrentPage, newScale);
-                        }}
-                      >
-                        <ZoomOut size={14} />
-                      </button>
-                      <span style={{ fontSize: '0.8125rem' }}>{Math.round(readerScale * 100)}%</span>
-                      <button 
-                        type="button" 
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          const newScale = Math.min(2.5, readerScale + 0.2);
-                          setReaderScale(newScale);
-                          renderReaderPage(files[0], readerCurrentPage, newScale);
-                        }}
-                      >
-                        <ZoomIn size={14} />
-                      </button>
+                    <div>
+                      <label className="input-label">Subject</label>
+                      <input 
+                        type="text" 
+                        className="input-text" 
+                        value={metadata.subject || ''} 
+                        onChange={e => setMetadata({ ...metadata, subject: e.target.value })} 
+                      />
+                    </div>
+                    <div>
+                      <label className="input-label">Keywords (Comma-separated)</label>
+                      <input 
+                        type="text" 
+                        className="input-text" 
+                        value={metadata.keywords || ''} 
+                        onChange={e => setMetadata({ ...metadata, keywords: e.target.value })} 
+                      />
                     </div>
                   </div>
+                )}
 
-                  <div style={{ overflow: 'auto', textAlign: 'center', padding: '16px 0', background: 'var(--bg-tertiary)', marginTop: 8, borderRadius: 'var(--radius-sm)' }}>
-                    <canvas ref={readerCanvasRef} style={{ display: 'inline-block', boxShadow: 'var(--shadow-md)', background: '#fff' }} />
+                {/* Search PDF in-document */}
+                {tool.slug === 'search-pdf' && (
+                  <div style={{ marginBottom: 16 }}>
+                    <label className="input-label">Search Query</label>
+                    <div style={{ display: 'flex', gap: 8, maxWidth: 500 }}>
+                      <input 
+                        type="text" 
+                        className="input-text" 
+                        placeholder="Type words or phrase to search..." 
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                        onKeyDown={e => e.key === 'Enter' && handleExecuteTool()}
+                      />
+                    </div>
+                    {searchResults.length > 0 && (
+                      <div style={{ marginTop: 16, border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', padding: 12, background: 'var(--bg-secondary)' }}>
+                        <strong style={{ fontSize: '0.875rem' }}>Found {searchResults.length} occurrences:</strong>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8, maxHeight: 200, overflowY: 'auto' }}>
+                          {searchResults.map((res, i) => (
+                            <div key={i} style={{ fontSize: '0.8125rem', padding: '6px 8px', background: 'var(--bg-primary)', borderRadius: 'var(--radius-xs)' }}>
+                              <strong>Page {res.pageNum}:</strong> <span style={{ color: 'var(--text-secondary)' }}>{res.snippet}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Action Execution Button */}
-              {tool.slug !== 'pdf-reader' && (
+                {/* Compare PDFs - Document B selector */}
+                {tool.slug === 'compare-pdfs' && (
+                  <div style={{ marginBottom: 16 }}>
+                    <label className="input-label">Second Document to Compare Against (Document B)</label>
+                    <input 
+                      type="file" 
+                      accept=".pdf,application/pdf"
+                      className="input-text"
+                      onChange={e => e.target.files && setCompareDocB(e.target.files[0])}
+                    />
+                    {compareResult && (
+                      <div style={{ marginTop: 16, padding: 14, background: 'var(--bg-secondary)', borderRadius: 'var(--radius-sm)' }}>
+                        <h4>Comparison Result:</h4>
+                        <p style={{ color: compareResult.diffFound ? 'var(--status-warning)' : 'var(--status-success)', marginTop: 4 }}>
+                          {compareResult.diffFound ? 'Documents contain text differences.' : 'Documents are identical in text content.'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Action Execution Button */}
                 <div className="tool-action-bar">
                   <button 
                     type="button" 
@@ -1131,8 +1388,8 @@ export default function ToolPage() {
                     <ArrowRight size={16} />
                   </button>
                 </div>
-              )}
-            </div>
+              </div>
+            )
           )}
 
           {/* Processing Status Display */}

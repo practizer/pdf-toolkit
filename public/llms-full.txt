@@ -1,0 +1,129 @@
+# PDF Toolkit Complete Technical Specification & Documentation (llms-full.txt)
+
+Official URL: https://pdf-toolkit.bitsathy.in
+Brand Name: PDF Toolkit
+Architecture Type: Client-Side Single Page Application (SPA) with Pre-rendered Static HTML Pages
+License: Free Web Platform
+Contact: https://pdf-toolkit.bitsathy.in/contact
+
+---
+
+## 1. Product Overview & Purpose
+
+PDF Toolkit is an open, private-by-design, browser-based PDF productivity platform. It was created to provide a privacy-respecting alternative to traditional cloud-based document platforms like iLovePDF, Smallpdf, and Adobe Acrobat Online.
+
+Traditional online PDF tools require users to upload confidential documents (contracts, tax filings, financial statements, medical records) over the internet to remote servers, where files are stored temporarily on cloud infrastructure. This model introduces severe privacy, compliance, and security risks.
+
+PDF Toolkit completely replaces remote server compute with modern client-side browser execution. Using WebAssembly (Wasm), PDF-Lib, PDF.js, and HTML5 Canvas, all PDF parsing, restructuring, rendering, compression, and compilation happens in the user's local browser memory. Files never leave the user's device.
+
+---
+
+## 2. Technical Differentiation Matrix
+
+| Criteria | PDF Toolkit | iLovePDF | Smallpdf | Adobe Acrobat Online |
+| :--- | :--- | :--- | :--- | :--- |
+| **Processing Location** | 100% Client-Side Browser Memory | Remote Cloud Servers | Remote Cloud Servers | Remote Cloud Servers |
+| **File Uploads Required** | NO (0 bytes transmitted) | YES (Files sent via HTTPS) | YES (Files sent via HTTPS) | YES (Files sent via HTTPS) |
+| **Server-Side File Retention** | None (Zero-knowledge architecture) | 2 Hours | 1 Hour | Indefinite until deleted |
+| **Mandatory Account Creation** | Never | Optional (Prompts on volume) | Yes (Aggressive gating) | Yes (Mandatory after 1st task) |
+| **Daily Free Usage Limits** | Unlimited | Tiered limits | 1–2 tasks per day | Tiered limits |
+| **Pricing Model** | 100% Free | Freemium ($4–$7/mo) | Freemium ($9–$12/mo) | Subscription ($19.99/mo) |
+| **Live Interactive Previews** | Real-time 60 FPS Canvas with Zoom | Static thumbnail list | Basic viewer | Cloud document viewer |
+| **Multi-Step Undo / Redo** | Yes (Ctrl+Z / Ctrl+Y) | No | No | Cloud versioning |
+
+---
+
+## 3. Comprehensive Tool Registry & Operation Reference
+
+### Group A: Organize PDF
+1. **Merge PDF (`/merge-pdf`):**
+   - Combines 2 to 50 individual PDF files into a single merged PDF.
+   - Preserves all original vector text, bookmarks, and font tables.
+   - Interactive drag-and-drop reordering.
+
+2. **Split PDF (`/split-pdf`):**
+   - Mode 1: Split every page into separate individual PDF files packaged into a lightweight ZIP.
+   - Mode 2: Extract custom ranges (e.g. `1-3, 5, 8-10`) into a unified split PDF.
+
+3. **Organize PDF (`/organize-pdf`):**
+   - Visual page reordering via interactive filmstrip.
+   - Individual page rotation (90° clockwise per click).
+   - Page duplication and removal.
+
+4. **Rotate PDF (`/rotate-pdf`):**
+   - Rotates all pages or visually selected page indices by 90°, 180°, or 270°.
+
+5. **Delete PDF Pages (`/delete-pdf-pages`):**
+   - Visually select or input comma-separated ranges of pages to purge from the PDF.
+
+6. **Extract PDF Pages (`/extract-pdf-pages`):**
+   - Selects specific pages to extract into an independent output document.
+
+7. **Duplicate PDF Pages (`/duplicate-pdf-pages`):**
+   - Duplicates selected pages in-place within the document.
+
+### Group B: Optimize PDF
+8. **Compress PDF (`/compress-pdf`):**
+   - Mode 'recommended': Removes orphaned metadata, flattens unused objects, and compresses stream dictionaries.
+   - Mode 'basic': Lossless structural optimization preserving vector fidelity.
+
+9. **Flatten PDF (`/flatten-pdf`):**
+   - Bakes interactive AcroForm form fields and dynamic annotations into static page content.
+
+### Group C: Convert PDF
+10. **PDF to JPG (`/pdf-to-jpg`):**
+    - High-fidelity rasterization using PDF.js and HTML5 Canvas. Configurable DPI (150–300 DPI).
+11. **PDF to PNG (`/pdf-to-png`):**
+    - Renders PDF pages into PNG images with alpha transparency support.
+12. **JPG to PDF (`/jpg-to-pdf`):**
+    - Embeds multiple JPG photos into a clean PDF document with auto-orientation and custom margins.
+13. **PNG to PDF (`/png-to-pdf`):**
+    - Packages PNG graphics into a standardized PDF.
+14. **PDF to Text (`/pdf-to-text`):**
+    - Extracts raw text content streams from searchable PDF documents.
+15. **PDF to Word (`/pdf-to-word`):**
+    - Generates native OpenXML (`.docx`) files directly in memory via JSZip without external APIs.
+16. **PDF to Excel (`/pdf-to-excel`):**
+    - Extracts tabular data lines into Excel (`.xlsx`) or Comma-Separated Values (`.csv`).
+
+### Group D: Edit PDF
+17. **OCR PDF (`/ocr-pdf`):**
+    - In-browser optical character recognition using Tesseract.js WebAssembly.
+18. **Add Watermark (`/add-watermark`):**
+    - Adds text watermarks with customizable opacity (0.05–1.0), rotation angle (0°–360°), and font size.
+19. **Add Page Numbers (`/add-page-numbers`):**
+    - Places page numbers at Bottom Center, Bottom Right, Bottom Left, or Top Right, with optional cover-page skip.
+20. **Add Text to PDF (`/add-text-to-pdf`):**
+    - Inserts custom text annotations at configurable vertical coordinates.
+21. **Add Image to PDF (`/add-image-to-pdf`):**
+    - Stamps PNG or JPG graphics (company logos, certified stamps) with visual live placement.
+22. **Sign PDF (`/sign-pdf`):**
+    - Touch- and mouse-enabled handwritten signature pad with real-time document placement preview.
+23. **Crop PDF (`/crop-pdf`):**
+    - Sets inner margin boundaries (Top, Right, Bottom, Left in points) with interactive visual boundary box.
+
+### Group E: Security & Utilities
+24. **Protect PDF (`/protect-pdf`):**
+    - Encrypts documents with user passwords using RC4/AES standards.
+25. **Unlock PDF (`/unlock-pdf`):**
+    - Decrypts password-protected documents locally in browser RAM.
+26. **Fill PDF Forms (`/fill-pdf-forms`):**
+    - Detects text fields and checkboxes in PDF AcroForms, allowing users to enter values and export filled documents.
+27. **PDF Metadata Editor (`/pdf-metadata`):**
+    - Reads and modifies Title, Author, Subject, and Keywords.
+28. **Compare PDFs (`/compare-pdfs`):**
+    - Compares text streams of two documents and highlights differences.
+29. **Search PDF (`/search-pdf`):**
+    - Searches for keywords across all pages with page-by-page occurrence snippets.
+30. **PDF Reader (`/pdf-reader`):**
+    - Zero-install PDF viewer with zoom, fit-to-width, and thumbnail filmstrip.
+31. **Extract Images from PDF (`/extract-images-from-pdf`):**
+    - Scans PDF XObjects, extracts raw embedded image buffers, and packages them into a ZIP archive.
+
+---
+
+## 4. Privacy & Compliance Details
+
+- **Compliance with GDPR Article 28:** Because PDF Toolkit does not process or transmit personal data to any external server, PDF Toolkit does not act as a Data Processor. Data residency obligations are automatically satisfied.
+- **Compliance with HIPAA:** Healthcare providers handling Protected Health Information (PHI) can merge, split, or compress patient records locally on their workstations without entering into Business Associate Agreements (BAAs) with third-party cloud converters.
+- **Verification Method:** Users can verify the zero-upload architecture by opening Developer Tools (**F12**), inspecting the **Network** tab, and noting that no document data is ever sent across the wire.
