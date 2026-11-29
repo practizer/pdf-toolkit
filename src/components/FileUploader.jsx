@@ -7,6 +7,7 @@ export default function FileUploader({
   multiple = false, 
   files = [], 
   onFilesSelected, 
+  onWarning,
   onRemoveFile, 
   onReorderFiles,
   maxFiles = 50,
@@ -20,6 +21,7 @@ export default function FileUploader({
   const handleFiles = (incomingFiles) => {
     setErrorMsg('');
     setWarningMsg('');
+    onWarning?.('');
     const validList = [];
     const acceptedExtensions = accept.split(',').map(s => s.trim().toLowerCase());
 
@@ -52,7 +54,9 @@ export default function FileUploader({
 
       // Large file warning (informational)
       if (file.size > 40 * 1024 * 1024) {
-        setWarningMsg(`Large document (${formatBytes(file.size)}) detected. Client-side processing may take a few moments depending on your device.`);
+        const message = `Large document (${formatBytes(file.size)}) detected. Client-side processing may take a few moments depending on your device.`;
+        setWarningMsg(message);
+        onWarning?.(message);
       }
 
       // Avoid adding duplicate files to multiple file list
@@ -65,8 +69,16 @@ export default function FileUploader({
 
     if (validList.length > 0) {
       if (multiple) {
-        const merged = [...files, ...validList].slice(0, maxFiles);
-        onFilesSelected(merged);
+        const remainingSlots = Math.max(0, maxFiles - files.length);
+        const acceptedFiles = validList.slice(0, remainingSlots);
+        if (acceptedFiles.length < validList.length) {
+          const message = `Only ${maxFiles} files can be selected. ${acceptedFiles.length ? `Added the first ${acceptedFiles.length} new files;` : 'No new files were added;'} remove a file before adding more.`;
+          setWarningMsg(message);
+          onWarning?.(message);
+        }
+        if (acceptedFiles.length > 0) {
+          onFilesSelected([...files, ...acceptedFiles]);
+        }
       } else {
         onFilesSelected([validList[0]]);
       }

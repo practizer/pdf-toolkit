@@ -1,8 +1,10 @@
 import { TOOLS, CATEGORIES, TOOL_MAP } from './src/config/tools.js';
 import fs from 'fs';
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 import { createDocxFromText } from './src/services/docxGenerator.js';
 import { createXlsxFromTables, createCsvBlob } from './src/services/excelGenerator.js';
+import { fileToArrayBuffer, fillPdfForms, getFormFields, protectPdf, unlockPdf } from './src/services/pdfEngine.js';
+import assert from 'node:assert/strict';
 
 console.log('=== PDF TOOLKIT VERIFICATION SUITE ===');
 
@@ -77,6 +79,72 @@ async function testPdfLib() {
   rotateDoc.setAuthor('Antigravity Engineer');
   const metaBytes = await rotateDoc.save();
   console.log(' - Set Metadata: OK, bytes:', metaBytes.length);
+
+  const cachedFile = {
+    arrayBuffer: async () => Uint8Array.from([1, 2, 3]).buffer
+  };
+  const firstBuffer = await fileToArrayBuffer(cachedFile);
+  new Uint8Array(firstBuffer)[0] = 0;
+  const secondBuffer = await fileToArrayBuffer(cachedFile);
+  assert.deepEqual(Array.from(new Uint8Array(secondBuffer)), [1, 2, 3]);
+  console.log(' - Cached file buffers are isolated: OK');
+
+  const makeFile = (name, bytes) => ({
+    name,
+    type: 'application/pdf',
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  });
+  const sourceFile = makeFile('password-test.pdf', bytes1);
+  const protectedBlob = await protectPdf(sourceFile, 'suite-password');
+  const protectedBytes = new Uint8Array(await protectedBlob.arrayBuffer());
+  await assert.rejects(() => PDFDocument.load(protectedBytes), /encrypted/i);
+  const protectedFile = makeFile('protected.pdf', protectedBytes);
+  await assert.rejects(() => unlockPdf(protectedFile, 'wrong-password'), /password/i);
+  const unlockedBlob = await unlockPdf(protectedFile, 'suite-password');
+  const unlockedDoc = await PDFDocument.load(new Uint8Array(await unlockedBlob.arrayBuffer()));
+  assert.equal(unlockedDoc.isEncrypted, false);
+  assert.equal(unlockedDoc.getPageCount(), 1);
+  console.log(' - Password protection and unlock output: OK');
+
+  const formDoc = await PDFDocument.create();
+  const formPage = formDoc.addPage([600, 800]);
+  const form = formDoc.getForm();
+  const textField = form.createTextField('text');
+  textField.addToPage(formPage);
+  const checkbox = form.createCheckBox('check');
+  checkbox.addToPage(formPage);
+  const dropdown = form.createDropdown('dropdown');
+  dropdown.addOptions(['one', 'two']);
+  dropdown.addToPage(formPage);
+  const radioGroup = form.createRadioGroup('radio');
+  radioGroup.addOptionToPage('first', formPage);
+  radioGroup.addOptionToPage('second', formPage);
+  const optionList = form.createOptionList('options');
+  optionList.addOptions(['a', 'b']);
+  optionList.enableMultiselect();
+  optionList.addToPage(formPage);
+  const formFile = makeFile('forms.pdf', await formDoc.save());
+  const fields = await getFormFields(formFile);
+  assert.equal(fields.length, 5);
+  const filledBlob = await fillPdfForms(formFile, {
+    text: 'filled',
+    check: true,
+    dropdown: 'two',
+    radio: 'second',
+    options: ['a', 'b']
+  });
+  const filledForm = (await PDFDocument.load(new Uint8Array(await filledBlob.arrayBuffer()))).getForm();
+  assert.equal(filledForm.getTextField('text').getText(), 'filled');
+  assert.equal(filledForm.getCheckBox('check').isChecked(), true);
+  assert.deepEqual(filledForm.getDropdown('dropdown').getSelected(), ['two']);
+  assert.equal(filledForm.getRadioGroup('radio').getSelected(), 'second');
+  assert.deepEqual(filledForm.getOptionList('options').getSelected(), ['a', 'b']);
+  const protectedForm = await protectPdf(formFile, 'forms-password');
+  const protectedFormFile = makeFile('protected-forms.pdf', new Uint8Array(await protectedForm.arrayBuffer()));
+  const unlockedForm = await unlockPdf(protectedFormFile, 'forms-password');
+  const unlockedFields = (await PDFDocument.load(new Uint8Array(await unlockedForm.arrayBuffer()))).getForm().getFields();
+  assert.equal(unlockedFields.length, 5);
+  console.log(' - Text, checkbox, dropdown, radio, multiselect, and unlocked forms: OK');
 }
 
 await testPdfLib();

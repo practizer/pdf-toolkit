@@ -1,4 +1,15 @@
-import { PDFDocument, rgb, degrees, StandardFonts } from 'pdf-lib';
+import {
+  PDFDocument,
+  PDFTextField,
+  PDFCheckBox,
+  PDFDropdown,
+  PDFRadioGroup,
+  PDFOptionList,
+  PDFInvalidObject,
+  rgb,
+  degrees,
+  StandardFonts
+} from '@cantoo/pdf-lib';
 import { pdfjsLib } from './pdfWorker.js';
 import JSZip from 'jszip';
 import { createDocxFromText } from './docxGenerator.js';
@@ -15,11 +26,11 @@ const fileBufferCache = new WeakMap();
 
 export async function fileToArrayBuffer(file) {
   if (fileBufferCache.has(file)) {
-    return fileBufferCache.get(file);
+    return fileBufferCache.get(file).slice(0);
   }
   const buffer = await file.arrayBuffer();
   fileBufferCache.set(file, buffer);
-  return buffer;
+  return buffer.slice(0);
 }
 
 /**
@@ -97,6 +108,11 @@ export async function renderPdfThumbnails(file, maxPages = 40, scale = 0.35, onP
 
       // Use Blob URLs instead of Base64 strings to drastically cut memory usage
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+      if (!blob) {
+        canvas.width = 0;
+        canvas.height = 0;
+        throw new Error(`Could not export page ${pageNum} as a thumbnail.`);
+      }
       const thumbnailUrl = URL.createObjectURL(blob);
 
       // Immediately free GPU / canvas backing store
@@ -180,7 +196,7 @@ export async function mergePdfs(files, onProgress) {
       await yieldToMainThread();
     }
     const buffer = await fileToArrayBuffer(files[i]);
-    const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
+    const srcPdf = await PDFDocument.load(buffer);
     const copiedPages = await mergedPdf.copyPages(srcPdf, srcPdf.getPageIndices());
     copiedPages.forEach((page) => mergedPdf.addPage(page));
   }
@@ -204,7 +220,7 @@ export async function mergePdfs(files, onProgress) {
 export async function splitPdf(file, options, onProgress) {
   const tracker = startPerfTracker('Split PDF');
   const buffer = await fileToArrayBuffer(file);
-  const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const srcPdf = await PDFDocument.load(buffer);
   const totalPages = srcPdf.getPageCount();
   const baseName = file.name.replace(/\.[^/.]+$/, "");
 
@@ -375,7 +391,7 @@ export async function splitPdf(file, options, onProgress) {
 export async function organizePdf(file, pagesConfig, onProgress) {
   const tracker = startPerfTracker('Organize PDF');
   const buffer = await fileToArrayBuffer(file);
-  const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const srcPdf = await PDFDocument.load(buffer);
   const newPdf = await PDFDocument.create();
 
   for (let i = 0; i < pagesConfig.length; i++) {
@@ -408,7 +424,7 @@ export async function organizePdf(file, pagesConfig, onProgress) {
 export async function rotatePdf(file, angle = 90, selectedPages = 'all', onProgress) {
   const tracker = startPerfTracker('Rotate PDF');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const totalPages = pdfDoc.getPageCount();
   const targetIndices = selectedPages === 'all' 
     ? Array.from({ length: totalPages }, (_, i) => i)
@@ -436,7 +452,7 @@ export async function rotatePdf(file, angle = 90, selectedPages = 'all', onProgr
 export async function deletePdfPages(file, pagesToDelete, onProgress) {
   const tracker = startPerfTracker('Delete PDF Pages');
   const buffer = await fileToArrayBuffer(file);
-  const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const srcPdf = await PDFDocument.load(buffer);
   const totalPages = srcPdf.getPageCount();
   const deleteSet = new Set(parsePageRanges(pagesToDelete, totalPages));
   
@@ -469,7 +485,7 @@ export async function deletePdfPages(file, pagesToDelete, onProgress) {
 export async function extractPdfPages(file, pagesToExtract, onProgress) {
   const tracker = startPerfTracker('Extract PDF Pages');
   const buffer = await fileToArrayBuffer(file);
-  const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const srcPdf = await PDFDocument.load(buffer);
   const totalPages = srcPdf.getPageCount();
   const indices = parsePageRanges(pagesToExtract, totalPages);
 
@@ -497,7 +513,7 @@ export async function extractPdfPages(file, pagesToExtract, onProgress) {
 export async function duplicatePdfPages(file, pageIndices, repeatCount = 1, onProgress) {
   const tracker = startPerfTracker('Duplicate PDF Pages');
   const buffer = await fileToArrayBuffer(file);
-  const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const srcPdf = await PDFDocument.load(buffer);
   const totalPages = srcPdf.getPageCount();
   const targetSet = new Set(pageIndices);
 
@@ -537,10 +553,7 @@ export async function compressPdf(file, onProgress) {
     await yieldToMainThread();
   }
   
-  const pdfDoc = await PDFDocument.load(buffer, { 
-    ignoreEncryption: true,
-    updateMetadata: false 
-  });
+  const pdfDoc = await PDFDocument.load(buffer, { updateMetadata: false });
 
   if (onProgress) {
     onProgress(75, 'Optimizing font dictionaries and stream compression...');
@@ -566,12 +579,10 @@ export async function compressPdf(file, onProgress) {
 export async function flattenPdf(file, onProgress) {
   const tracker = startPerfTracker('Flatten PDF');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   
   const form = pdfDoc.getForm();
-  try {
-    form.flatten();
-  } catch (_) {}
+  form.flatten();
 
   if (onProgress) {
     onProgress(90, 'Flattening interactive layers...');
@@ -626,6 +637,9 @@ export async function pdfToImages(file, format = 'jpg', scale = 2.0, onProgress)
       // Release canvas backing store immediately
       canvas.width = 0;
       canvas.height = 0;
+      if (!blob) {
+        throw new Error(`Could not export page ${pageNum} as an image. Try a lower resolution.`);
+      }
 
       images.push({
         pageNum,
@@ -900,7 +914,7 @@ export async function pdfToExcel(file, format = 'xlsx', onProgress) {
 export async function addWatermark(file, options = {}, onProgress) {
   const tracker = startPerfTracker('Add Watermark');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const pages = pdfDoc.getPages();
   const text = options.text || 'CONFIDENTIAL';
@@ -945,7 +959,7 @@ export async function addWatermark(file, options = {}, onProgress) {
 export async function addPageNumbers(file, options = {}, onProgress) {
   const tracker = startPerfTracker('Add Page Numbers');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const pages = pdfDoc.getPages();
   const total = pages.length;
@@ -1000,7 +1014,7 @@ export async function addPageNumbers(file, options = {}, onProgress) {
 export async function addTextToPdf(file, textItems, onProgress) {
   const tracker = startPerfTracker('Add Text to PDF');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const pages = pdfDoc.getPages();
 
@@ -1033,7 +1047,7 @@ export async function addTextToPdf(file, textItems, onProgress) {
 export async function addImageToPdf(file, imageFile, placement = {}, onProgress) {
   const tracker = startPerfTracker('Add Image to PDF');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const imgBuffer = await fileToArrayBuffer(imageFile);
   const isPng = imageFile.type.includes('png') || imageFile.name.toLowerCase().endsWith('.png');
 
@@ -1064,7 +1078,7 @@ export async function addImageToPdf(file, imageFile, placement = {}, onProgress)
 export async function signPdf(file, signatureDataUrl, placement = {}, onProgress) {
   const tracker = startPerfTracker('Sign PDF');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const embeddedPng = await pdfDoc.embedPng(signatureDataUrl);
   const pages = pdfDoc.getPages();
   const page = pages[placement.pageIndex || 0] || pages[0];
@@ -1092,7 +1106,7 @@ export async function signPdf(file, signatureDataUrl, placement = {}, onProgress
 export async function cropPdf(file, margins = { top: 30, right: 30, bottom: 30, left: 30 }, onProgress) {
   const tracker = startPerfTracker('Crop PDF');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const pages = pdfDoc.getPages();
 
   pages.forEach(page => {
@@ -1120,38 +1134,68 @@ export async function cropPdf(file, margins = { top: 30, right: 30, bottom: 30, 
  */
 export async function getFormFields(file) {
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const form = pdfDoc.getForm();
   const fields = form.getFields();
 
   return fields.map(f => {
     const name = f.getName();
     const type = f.constructor.name;
-    let value = '';
-    try {
-      if (type.includes('TextField')) value = f.getText() || '';
-      if (type.includes('CheckBox')) value = f.isChecked();
-    } catch (_) {}
-    return { name, type, value };
+    const editable = f instanceof PDFTextField ||
+      f instanceof PDFCheckBox ||
+      f instanceof PDFDropdown ||
+      f instanceof PDFRadioGroup ||
+      f instanceof PDFOptionList;
+    let value;
+    let options;
+    let multiline = false;
+    let multiselect = false;
+
+    if (f instanceof PDFTextField) {
+      value = f.getText() || '';
+      multiline = f.isMultiline();
+    } else if (f instanceof PDFCheckBox) {
+      value = f.isChecked();
+    } else if (f instanceof PDFDropdown || f instanceof PDFOptionList) {
+      options = f.getOptions();
+      multiselect = f.isMultiselect();
+      const selected = f.getSelected();
+      value = multiselect ? selected : selected[0] || '';
+    } else if (f instanceof PDFRadioGroup) {
+      options = f.getOptions();
+      value = f.getSelected() || '';
+    }
+
+    return { name, type, value, options, editable, multiline, multiselect };
   });
 }
 
 export async function fillPdfForms(file, fieldValues, onProgress) {
   const tracker = startPerfTracker('Fill PDF Forms');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
   const form = pdfDoc.getForm();
 
   Object.entries(fieldValues).forEach(([name, val]) => {
-    try {
-      const field = form.getField(name);
-      if (typeof val === 'boolean') {
-        if (val) field.check();
-        else field.uncheck();
+    const field = form.getField(name);
+    if (field instanceof PDFCheckBox && typeof val === 'boolean') {
+      if (val) field.check();
+      else field.uncheck();
+    } else if (field instanceof PDFTextField) {
+      field.setText(String(val));
+    } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
+      const selectedValues = Array.isArray(val) ? val.map(String) : (val ? String(val) : []);
+      if (selectedValues.length > 0) {
+        field.select(selectedValues);
       } else {
-        field.setText(String(val));
+        field.clear();
       }
-    } catch (_) {}
+    } else if (field instanceof PDFRadioGroup) {
+      if (val) field.select(String(val));
+      else field.clear();
+    } else {
+      throw new Error(`Form field "${name}" has an unsupported type: ${field.constructor.name}.`);
+    }
   });
 
   if (onProgress) {
@@ -1168,25 +1212,26 @@ export async function fillPdfForms(file, fieldValues, onProgress) {
  * 24. Protect PDF with Password
  */
 export async function protectPdf(file, password, onProgress) {
+  if (!password) {
+    throw new Error('Please enter a password.');
+  }
+
   const tracker = startPerfTracker('Protect PDF');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
-  
-  if (pdfDoc.encrypt) {
-    await pdfDoc.encrypt({
-      userPassword: password,
-      ownerPassword: password,
-      permissions: {
-        printing: 'highResolution',
-        modifying: false,
-        copying: false,
-        annotating: false,
-        fillingForms: true,
-        contentAccessibility: true,
-        documentAssembly: false
-      }
-    });
-  }
+  const pdfDoc = await PDFDocument.load(buffer);
+  await pdfDoc.encrypt({
+    userPassword: password,
+    ownerPassword: password,
+    permissions: {
+      printing: 'highResolution',
+      modifying: false,
+      copying: false,
+      annotating: false,
+      fillingForms: true,
+      contentAccessibility: true,
+      documentAssembly: false
+    }
+  });
 
   if (onProgress) {
     onProgress(90, 'Applying document encryption...');
@@ -1202,12 +1247,21 @@ export async function protectPdf(file, password, onProgress) {
  * 25. Unlock PDF
  */
 export async function unlockPdf(file, password, onProgress) {
+  if (!password) {
+    throw new Error('Enter the PDF password to unlock this document.');
+  }
+
   const tracker = startPerfTracker('Unlock PDF');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { 
-    password: password || undefined,
-    ignoreEncryption: false 
-  });
+  const pdfDoc = await PDFDocument.load(buffer, { password });
+  const staleXrefRefs = pdfDoc.context.enumerateIndirectObjects()
+    .filter(([, object]) => {
+      if (!(object instanceof PDFInvalidObject)) return false;
+      const header = new TextDecoder().decode(object.data.subarray(0, 256));
+      return /^<<[\s\S]*?\/Type\s*\/XRef\b/.test(header);
+    })
+    .map(([ref]) => ref);
+  staleXrefRefs.forEach(ref => pdfDoc.context.delete(ref));
 
   if (onProgress) {
     onProgress(90, 'Removing password encryption...');
@@ -1224,7 +1278,7 @@ export async function unlockPdf(file, password, onProgress) {
  */
 export async function getPdfMetadata(file) {
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
 
   return {
     title: pdfDoc.getTitle() || '',
@@ -1242,7 +1296,7 @@ export async function getPdfMetadata(file) {
 export async function updatePdfMetadata(file, meta, onProgress) {
   const tracker = startPerfTracker('Update PDF Metadata');
   const buffer = await fileToArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(buffer);
 
   if (meta.title !== undefined) pdfDoc.setTitle(meta.title);
   if (meta.author !== undefined) pdfDoc.setAuthor(meta.author);

@@ -51,6 +51,7 @@ export default function ToolPage() {
   const [progress, setProgress] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [uploadWarningMessage, setUploadWarningMessage] = useState('');
   const [resultBlob, setResultBlob] = useState(null);
   const [resultFilename, setResultFilename] = useState('');
 
@@ -181,6 +182,7 @@ export default function ToolPage() {
     setProgress(0);
     setStatusMessage('');
     setErrorMessage('');
+    setUploadWarningMessage('');
     setResultBlob(null);
     setResultFilename('');
     setExtractedTextPreview('');
@@ -219,12 +221,17 @@ export default function ToolPage() {
 
   // Handle files selected
   const handleFilesSelected = async (newFiles) => {
-    setFiles(newFiles);
+    const acceptedFiles = tool.multiple ? newFiles.slice(0, 50) : newFiles;
+    if (acceptedFiles.length < newFiles.length) {
+      const addedFiles = Math.max(0, acceptedFiles.length - files.length);
+      setUploadWarningMessage(`Only 50 files can be selected. ${addedFiles ? `Added the first ${addedFiles} new files;` : 'No new files were added;'} remove a file before adding more.`);
+    }
+    setFiles(acceptedFiles);
     setErrorMessage('');
     setResultBlob(null);
 
     // If PDF and tool benefits from workspace preview (watermark, numbers, text, images, sign, crop, rotate, organize, split, delete, extract)
-    if (newFiles.length > 0 && newFiles[0].type.includes('pdf')) {
+    if (acceptedFiles.length > 0 && acceptedFiles[0].type.includes('pdf')) {
       const isWorkspace = WORKSPACE_TOOLS.includes(tool.slug);
       
       if (isWorkspace) {
@@ -240,7 +247,7 @@ export default function ToolPage() {
             }
           });
 
-          const result = await pdfEngine.renderPdfThumbnails(newFiles[0], 40, 0.35, (pct, msg) => {
+          const result = await pdfEngine.renderPdfThumbnails(acceptedFiles[0], 40, 0.35, (pct, msg) => {
             setProgress(pct);
             setStatusMessage(msg);
           });
@@ -273,7 +280,7 @@ export default function ToolPage() {
       // If metadata viewer, load metadata
       if (tool.slug === 'pdf-metadata') {
         try {
-          const meta = await pdfEngine.getPdfMetadata(newFiles[0]);
+          const meta = await pdfEngine.getPdfMetadata(acceptedFiles[0]);
           setMetadata(meta);
         } catch {
           // ignore
@@ -283,10 +290,12 @@ export default function ToolPage() {
       // If form filler, inspect fields
       if (tool.slug === 'fill-pdf-forms') {
         try {
-          const fields = await pdfEngine.getFormFields(newFiles[0]);
+          const fields = await pdfEngine.getFormFields(acceptedFiles[0]);
           setFormFields(fields);
           const initialValues = {};
-          fields.forEach(f => { initialValues[f.name] = f.value; });
+          fields.forEach(f => {
+            if (f.editable) initialValues[f.name] = f.value;
+          });
           setFormValues(initialValues);
         } catch {
           // ignore
@@ -296,7 +305,7 @@ export default function ToolPage() {
 
     // Multi-file tools: generate first-page previews for each file card
     if (['merge-pdf', 'jpg-to-pdf', 'png-to-pdf'].includes(tool.slug)) {
-      newFiles.forEach(async (file, idx) => {
+      acceptedFiles.forEach(async (file, idx) => {
         try {
           const thumb = await pdfEngine.renderFirstPageThumbnail(file);
           if (thumb) {
@@ -491,6 +500,12 @@ export default function ToolPage() {
             originalIndex: t.pageIndex,
             rotation: t.rotation || 0
           }));
+          const includedPageIndices = new Set(pagesConfig.map(page => page.originalIndex));
+          for (let pageIndex = 40; pageIndex < docTotalPages; pageIndex++) {
+            if (!includedPageIndices.has(pageIndex)) {
+              pagesConfig.push({ originalIndex: pageIndex, rotation: 0 });
+            }
+          }
           outputBlob = await pdfEngine.organizePdf(primaryFile, pagesConfig);
           outName = `${baseName}_organized.pdf`;
           break;
@@ -715,7 +730,11 @@ export default function ToolPage() {
     } catch (err) {
       console.error(err);
       let userFriendly = err.message || 'An error occurred during file processing.';
-      if (userFriendly.toLowerCase().includes('encrypt') || userFriendly.toLowerCase().includes('password')) {
+      if (tool.slug === 'unlock-pdf' && /password incorrect|invalid password/i.test(userFriendly)) {
+        userFriendly = 'The password you entered is incorrect. Please check it and try again.';
+      } else if (tool.slug === 'unlock-pdf' && /enter the pdf password/i.test(userFriendly)) {
+        userFriendly = 'Enter the PDF password to unlock this document.';
+      } else if (userFriendly.toLowerCase().includes('encrypt') || userFriendly.toLowerCase().includes('password')) {
         userFriendly = 'This document is password protected. Please unlock it using the Unlock PDF tool first. Your original file is safe and untouched.';
       } else if (userFriendly.toLowerCase().includes('structure') || userFriendly.toLowerCase().includes('corrupt') || userFriendly.toLowerCase().includes('formaterror')) {
         userFriendly = 'The uploaded document appears to be corrupted or not a valid PDF. Your original file is completely safe.';
@@ -794,9 +813,15 @@ export default function ToolPage() {
               multiple={tool.multiple}
               files={files}
               onFilesSelected={handleFilesSelected}
+              onWarning={setUploadWarningMessage}
               onRemoveFile={(idx) => setFiles(files.filter((_, i) => i !== idx))}
               onReorderFiles={(reordered) => setFiles(reordered)}
             />
+          )}
+          {files.length > 0 && uploadWarningMessage && (
+            <div className="uploader-warning-banner animate-fade-in" role="status" style={{ padding: '8px 12px', marginTop: 10, borderRadius: 'var(--radius-sm)', background: 'var(--status-warning-bg)', border: '1px solid rgba(245, 158, 11, 0.3)', color: 'var(--status-warning)', fontSize: '0.8125rem' }}>
+              <span>{uploadWarningMessage}</span>
+            </div>
           )}
 
           {/* Interactive Tool-Specific Controls */}
@@ -819,7 +844,10 @@ export default function ToolPage() {
                         const updated = files.filter((_, i) => i !== idx);
                         setFiles(updated);
                       }}
-                      onAddMoreFiles={(incoming) => handleFilesSelected([...files, ...incoming])}
+                      onAddMoreFiles={(incoming) => {
+                        setUploadWarningMessage('');
+                        handleFilesSelected([...files, ...incoming]);
+                      }}
                       accept={tool.accept}
                     />
                   ) : tool.slug === 'split-pdf' ? (
@@ -954,6 +982,9 @@ export default function ToolPage() {
                     {tool.slug === 'add-text-to-pdf' && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                         <h4 className="options-group-title">Text Annotation</h4>
+                        <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                          Text is added to the first page at a fixed horizontal offset. Use the slider to change its vertical position.
+                        </p>
                         <div>
                           <label className="input-label">Text to Add</label>
                           <input 
@@ -983,7 +1014,7 @@ export default function ToolPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                         <h4 className="options-group-title">Image Stamp / Logo</h4>
                         <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                          Select an image (PNG or JPG) to stamp. It will appear live on the preview at right.
+                          Select a PNG or JPG image to stamp at the default position and size on the first page. It will appear live on the preview at right.
                         </p>
                         <input 
                           type="file" 
@@ -999,7 +1030,7 @@ export default function ToolPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                         <h4 className="options-group-title">Draw Digital Signature</h4>
                         <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                          Sign below with mouse or touch. Your signature will appear live on the document preview at right.
+                          Sign below with mouse or touch. The signature is placed at a fixed position on the first page and appears live on the document preview at right.
                         </p>
                         <div style={{ border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', background: '#fff', overflow: 'hidden' }}>
                           <canvas 
@@ -1029,7 +1060,7 @@ export default function ToolPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                         <h4 className="options-group-title">Crop Margins (Points)</h4>
                         <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                          Adjust inner margins. The live preview box highlights the exact retained document region.
+                          Adjust inner margins for all pages. The live preview box highlights the retained document region.
                         </p>
                         <div className="tool-options-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                           <div>
@@ -1356,11 +1387,51 @@ export default function ToolPage() {
                     {formFields.map(field => (
                       <div key={field.name}>
                         <label className="input-label">{field.name}</label>
-                        {field.type.includes('CheckBox') ? (
+                        {!field.editable ? (
+                          <p className="text-secondary">This field type ({field.type}) cannot be edited here.</p>
+                        ) : field.type.includes('CheckBox') ? (
                           <input 
                             type="checkbox" 
                             checked={!!formValues[field.name]}
                             onChange={e => setFormValues({ ...formValues, [field.name]: e.target.checked })}
+                          />
+                        ) : field.type.includes('RadioGroup') ? (
+                          <div>
+                            {field.options.map(option => (
+                              <label key={option} style={{ display: 'block' }}>
+                                <input
+                                  type="radio"
+                                  name={field.name}
+                                  value={option}
+                                  checked={formValues[field.name] === option}
+                                  onChange={e => setFormValues({ ...formValues, [field.name]: e.target.value })}
+                                />
+                                {' '}{option}
+                              </label>
+                            ))}
+                          </div>
+                        ) : field.type.includes('Dropdown') || field.type.includes('OptionList') ? (
+                          <select
+                            className="input-text"
+                            multiple={field.multiselect}
+                            value={field.multiselect
+                              ? (Array.isArray(formValues[field.name]) ? formValues[field.name] : [])
+                              : (Array.isArray(formValues[field.name]) ? formValues[field.name][0] || '' : formValues[field.name] || '')}
+                            onChange={e => setFormValues({
+                              ...formValues,
+                              [field.name]: field.multiselect
+                                ? Array.from(e.target.selectedOptions, option => option.value)
+                                : e.target.value
+                            })}
+                          >
+                            {!field.multiselect && <option value="">Select an option</option>}
+                            {field.options.map(option => <option key={option} value={option}>{option}</option>)}
+                          </select>
+                        ) : field.multiline ? (
+                          <textarea
+                            className="input-text"
+                            value={formValues[field.name] || ''}
+                            onChange={e => setFormValues({ ...formValues, [field.name]: e.target.value })}
                           />
                         ) : (
                           <input 

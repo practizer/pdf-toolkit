@@ -1,4 +1,4 @@
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 import { mergePdfs, splitPdf, rotatePdf, compressPdf, renderPdfThumbnails } from './src/services/pdfEngine.js';
 
 console.log('=== PDF TOOLKIT PERFORMANCE & INTERACTION BENCHMARK ===\n');

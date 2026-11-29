@@ -1,6 +1,6 @@
 export const CATEGORIES = [
   { id: 'organize', name: 'Organize PDF', description: 'Merge, split, reorder, rotate and extract PDF pages.' },
-  { id: 'optimize', name: 'Optimize PDF', description: 'Compress and flatten PDF documents for web and sharing.' },
+  { id: 'optimize', name: 'Optimize PDF', description: 'Optimize PDF structure and flatten interactive form fields.' },
   { id: 'convert', name: 'Convert PDF', description: 'Convert PDFs to images, text, Word, Excel and vice versa.' },
   { id: 'edit', name: 'Edit PDF', description: 'Add watermarks, page numbers, signatures, text and fill forms.' },
   { id: 'security', name: 'Security', description: 'Password-protect or unlock PDF documents securely on your device.' },
@@ -24,7 +24,7 @@ const TOOL_DEFINITIONS = [
     metaDescription: 'Merge PDF files online for free in your browser. Reorder pages and combine documents without sending them to a PDF-processing server.',
     h1: 'Merge PDF Files Online',
     howToSteps: [
-      'Click "Select PDF files" or drag and drop your PDFs into the drop area.',
+      'Select your PDFs using the file picker or drag and drop them into the upload area.',
       'Reorder your documents by dragging or using the position arrows.',
       'Click "Merge PDF" to combine all files locally in your browser.',
       'Download your merged PDF document immediately.'
@@ -94,7 +94,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Select and upload your PDF document.',
       'Drag page thumbnails to reorder them, or use the rotate and delete icons on individual pages.',
-      'Click "Save Organized PDF" to apply changes.',
+      'Click "Organize PDF" to apply changes.',
       'Download your reorganized document.'
     ],
     faqs: [
@@ -150,7 +150,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload your PDF document.',
       'Click the pages you wish to remove or type the page numbers into the input field.',
-      'Click "Remove Pages" to generate the cleaned PDF.',
+      'Click "Delete PDF Pages" to generate the cleaned PDF.',
       'Download your updated file.'
     ],
     faqs: [
@@ -178,7 +178,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload the source PDF document.',
       'Select the pages you want to keep by clicking their thumbnails or typing a page range.',
-      'Click "Extract Pages" to build the new document.',
+      'Click "Extract PDF Pages" to build the new document.',
       'Download your extracted PDF.'
     ],
     faqs: [
@@ -206,7 +206,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload your PDF file.',
       'Select the page(s) you wish to duplicate and how many times to repeat them.',
-      'Click "Duplicate Pages" to insert the clones.',
+      'Click "Duplicate PDF Pages" to insert the copies.',
       'Download your updated PDF.'
     ],
     faqs: [
@@ -257,23 +257,22 @@ const TOOL_DEFINITIONS = [
     category: 'Optimize PDF',
     categoryId: 'optimize',
     icon: 'Layers',
-    description: 'Flatten form fields, comments, and interactive layers into permanent static content.',
-    synonyms: ['flatten form', 'lock pdf', 'rasterize pdf', 'bake pdf layers', 'make pdf uneditable'],
+    description: 'Flatten interactive PDF form fields so their current appearances are no longer editable.',
+    synonyms: ['flatten form', 'lock pdf form fields', 'bake form fields'],
     accept: '.pdf,application/pdf',
     multiple: false,
-    metaTitle: 'Flatten PDF Online – Lock Forms & Annotations | PDF Toolkit',
-    metaDescription: 'Flatten PDF forms and annotations into non-editable static content. Ensure visual consistency across all PDF viewers without server uploads.',
-    h1: 'Flatten PDF Forms and Layers',
+    metaTitle: 'Flatten PDF Form Fields Online | PDF Toolkit',
+    metaDescription: 'Flatten interactive form fields in a PDF so their current appearances are saved as static page content.',
+    h1: 'Flatten PDF Form Fields',
     howToSteps: [
-      'Upload the PDF containing forms, comments, or annotations.',
-      'Choose flattening options (Flatten form fields or Full page visual flattening).',
-      'Click "Flatten PDF".',
-      'Download your flattened document ready for archiving or printing.'
+      'Upload a PDF containing interactive form fields.',
+      'Click "Flatten PDF" to apply the current field appearances.',
+      'Download the PDF with its form fields flattened.'
     ],
     faqs: [
       {
         question: 'Why should I flatten a PDF?',
-        answer: 'Flattening locks fillable form inputs, signature appearances, and sticky notes so they cannot be altered or accidentally omitted when printed.'
+        answer: 'Flattening makes supported interactive form fields non-editable while retaining their current appearances. It does not flatten comments or other annotations.'
       }
     ],
     related: ['compress-pdf', 'fill-pdf-forms', 'protect-pdf']
@@ -296,7 +295,7 @@ const TOOL_DEFINITIONS = [
     h1: 'Convert PDF to JPG Online',
     howToSteps: [
       'Upload the PDF you want to convert to images.',
-      'Click "Convert to JPG" to render every page using your browser canvas.',
+      'Click "PDF to JPG" to render every page using your browser canvas.',
       'Download individual images or all pages bundled in a ZIP archive.'
     ],
     faqs: [
@@ -323,7 +322,7 @@ const TOOL_DEFINITIONS = [
     h1: 'Convert PDF to PNG Online',
     howToSteps: [
       'Upload your PDF file.',
-      'Click "Convert to PNG" to render every page as a PNG image.',
+      'Click "PDF to PNG" to render every page as a PNG image.',
       'Download individual PNG files or a consolidated ZIP archive.'
     ],
     faqs: [
@@ -351,7 +350,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload one or more JPG images.',
       'Reorder your images and configure page orientation (Portrait/Landscape) and margins.',
-      'Click "Convert to PDF" to compile your photos.',
+      'Click "JPG to PDF" to compile your photos.',
       'Download your newly created PDF document.'
     ],
     faqs: [
@@ -369,7 +368,7 @@ const TOOL_DEFINITIONS = [
     category: 'Convert PDF',
     categoryId: 'convert',
     icon: 'FileText',
-    description: 'Combine PNG images into a clean, searchable PDF document.',
+    description: 'Combine PNG images into an image-based PDF. Text within the images is not searchable.',
     synonyms: ['png to document', 'pictures to pdf', 'graphics to pdf'],
     accept: '.png,image/png',
     multiple: true,
@@ -379,7 +378,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Select or drag and drop your PNG images.',
       'Arrange order, set margin spacing and page dimensions.',
-      'Click "Convert to PDF".',
+      'Click "PNG to PDF".',
       'Download your generated PDF document.'
     ],
     faqs: [
@@ -435,7 +434,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload your PDF document.',
       'Review formatting options and layout preservation settings.',
-      'Click "Convert to Word".',
+      'Click "PDF to Word".',
       'Download the generated editable .docx / Word document.'
     ],
     faqs: [
@@ -464,7 +463,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload the PDF containing data tables.',
       'Select whether to export as Excel (.xlsx) or CSV format.',
-      'Click "Extract to Excel".',
+      'Click "PDF to Excel".',
       'Download your spreadsheet and open in Microsoft Excel, Google Sheets, or LibreOffice.'
     ],
     faqs: [
@@ -484,18 +483,18 @@ const TOOL_DEFINITIONS = [
     category: 'Edit PDF',
     categoryId: 'edit',
     icon: 'Stamp',
-    description: 'Stamp custom text watermarks with adjustable angle, opacity, size, and position.',
+    description: 'Add a centered text watermark with adjustable angle, opacity, and size.',
     synonyms: ['watermark pdf', 'confidential stamp', 'draft watermark', 'brand pdf', 'copyright stamp'],
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Add Watermark to PDF Online – Custom Text Stamp | PDF Toolkit',
-    metaDescription: 'Add text watermarks to your PDF online for free. Customize font size, rotation angle, opacity, color, and placement in your browser.',
+    metaDescription: 'Add a centered text watermark to every PDF page. Adjust its font size, rotation angle, and opacity in your browser.',
     h1: 'Add Watermark to PDF Document',
     howToSteps: [
       'Upload your PDF file.',
       'Enter your watermark text (e.g. "CONFIDENTIAL", "DRAFT", or your company name).',
-      'Adjust font size, rotation angle, transparency opacity, and position.',
-      'Click "Apply Watermark" and download your secured PDF.'
+      'Adjust font size, rotation angle, and opacity.',
+      'Click "Add Watermark" and download the watermarked PDF.'
     ],
     faqs: [
       {
@@ -512,17 +511,17 @@ const TOOL_DEFINITIONS = [
     category: 'Edit PDF',
     categoryId: 'edit',
     icon: 'Hash',
-    description: 'Insert clean page numbers with customizable position, format, font, and starting index.',
+    description: 'Add page numbers with a selectable position and format, with an option to skip the first page.',
     synonyms: ['number pdf pages', 'pagination', 'page numbering', 'footer numbers', 'bates numbering'],
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Add Page Numbers to PDF Online – Number Pages Free | PDF Toolkit',
-    metaDescription: 'Insert page numbers into PDF documents online. Choose position, number format (Page X of Y), font size, and margins directly in your browser.',
+    metaDescription: 'Insert page numbers into PDFs. Choose from available positions and formats, and optionally skip the first page.',
     h1: 'Add Page Numbers to PDF',
     howToSteps: [
       'Select your PDF document.',
       'Choose numbering location (bottom-center, bottom-right, top-right, etc.).',
-      'Select numbering format (e.g. "1, 2, 3" or "Page 1 of 10") and starting page.',
+      'Choose a numbering format and whether to skip the cover page.',
       'Click "Add Page Numbers" and download your numbered PDF.'
     ],
     faqs: [
@@ -540,18 +539,17 @@ const TOOL_DEFINITIONS = [
     category: 'Edit PDF',
     categoryId: 'edit',
     icon: 'Type',
-    description: 'Type and overlay custom text, headers, notes, or disclaimers anywhere on your PDF.',
+    description: 'Add selectable text to the first page of a PDF at a chosen vertical position.',
     synonyms: ['type on pdf', 'write on pdf', 'insert text', 'annotate pdf', 'add notes to pdf'],
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Add Text to PDF Online – Type on PDF Free | PDF Toolkit',
-    metaDescription: 'Add text notes and annotations to PDF documents online for free. Type text directly onto pages with customizable font size, position, and color.',
+    metaDescription: 'Add selectable text to the first page of a PDF and adjust its vertical position.',
     h1: 'Add Custom Text to PDF',
     howToSteps: [
       'Upload your PDF document.',
-      'Click on the preview page where you want to add text or set coordinate position.',
-      'Type your text, adjust font size, color, and line height.',
-      'Click "Apply Text" and download your modified PDF.'
+      'Enter text and choose its vertical position on the first page.',
+      'Click "Add Text to PDF" and download the updated PDF.'
     ],
     faqs: [
       {
@@ -568,18 +566,18 @@ const TOOL_DEFINITIONS = [
     category: 'Edit PDF',
     categoryId: 'edit',
     icon: 'Image',
-    description: 'Insert logos, stamps, photos, or diagrams onto any page of your PDF.',
+    description: 'Stamp a PNG or JPG image at the default position on the first page of a PDF.',
     synonyms: ['insert image in pdf', 'stamp logo on pdf', 'place photo in pdf', 'add picture to pdf'],
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Add Image to PDF Online – Insert Logos & Photos | PDF Toolkit',
-    metaDescription: 'Insert images, logos, or photos into your PDF documents online for free. Resize and position images on any page directly in your browser.',
+    metaDescription: 'Stamp a PNG or JPG image onto the first page of a PDF in your browser.',
     h1: 'Add Images and Logos to PDF',
     howToSteps: [
       'Upload your target PDF document.',
       'Select the image (PNG/JPG) you want to embed.',
-      'Position and scale the image on your desired page.',
-      'Click "Apply Image" and download the updated file.'
+      'Preview the image stamp on the first page.',
+      'Click "Add Images to PDF" and download the updated file.'
     ],
     faqs: [
       {
@@ -596,18 +594,18 @@ const TOOL_DEFINITIONS = [
     category: 'Edit PDF',
     categoryId: 'edit',
     icon: 'PenTool',
-    description: 'Draw your signature, type your name, or upload a signature image to sign documents.',
-    synonyms: ['signature', 'e-sign pdf', 'sign document', 'electronic signature', 'draw signature on pdf'],
+    description: 'Draw and apply a visual signature image to the first page of a PDF.',
+    synonyms: ['signature', 'e-sign pdf', 'sign document', 'visual signature', 'draw signature on pdf'],
     accept: '.pdf,application/pdf',
     multiple: false,
-    metaTitle: 'Sign PDF Online – Free Electronic Signature | PDF Toolkit',
-    metaDescription: 'Sign PDF documents online for free. Draw a visual signature or upload an image and place it on your PDF in the browser.',
+    metaTitle: 'Add a Visual Signature to PDF Online | PDF Toolkit',
+    metaDescription: 'Draw a visual signature and stamp it onto the first page of a PDF in your browser.',
     h1: 'Sign PDF Documents Online',
     howToSteps: [
       'Upload the PDF document requiring a signature.',
-      'Draw your signature on the digital canvas, type your name in a script style, or upload a signature image.',
-      'Drag and place your signature onto the signature line on the document page.',
-      'Click "Sign PDF" and download your executed document.'
+      'Draw your signature on the digital canvas.',
+      'Preview the visual signature stamp on the first page.',
+      'Click "Sign PDF" and download the updated document.'
     ],
     faqs: [
       {
@@ -624,17 +622,17 @@ const TOOL_DEFINITIONS = [
     category: 'Edit PDF',
     categoryId: 'edit',
     icon: 'Crop',
-    description: 'Trim page margins or crop specific areas of your PDF document.',
+    description: 'Adjust the visible crop margins on every page of a PDF.',
     synonyms: ['trim pdf', 'cut borders', 'remove pdf margins', 'crop pages'],
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'Crop PDF Online – Trim Margins & Page Borders | PDF Toolkit',
-    metaDescription: 'Crop PDF documents online for free. Trim unwanted whitespace margins or frame specific page areas directly on your device.',
-    h1: 'Crop PDF Document Margins',
+    metaDescription: 'Adjust the visible crop margins on all pages of a PDF. Cropping does not securely remove hidden page content.',
+    h1: 'Crop PDF Page Margins',
     howToSteps: [
       'Upload the PDF you want to crop.',
-      'Adjust the margin sliders (Top, Bottom, Left, Right) or select a custom bounding box.',
-      'Apply to all pages or selected pages.',
+      'Set the top, bottom, left, and right margins.',
+      'The selected margins are applied to all pages.',
       'Click "Crop PDF" and download your trimmed file.'
     ],
     faqs: [
@@ -662,7 +660,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload your interactive PDF form.',
       'Type into detected form fields, checkboxes, and radio buttons.',
-      'Click "Save Filled Form" to permanently bake in your responses.',
+      'Click "Fill PDF Forms" to save your responses.',
       'Download your completed PDF.'
     ],
     faqs: [
@@ -692,7 +690,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload the PDF document you want to protect.',
       'Enter and confirm a strong password.',
-      'Click "Protect PDF" to apply standard client-side encryption.',
+      'Click "Protect PDF with Password" to apply client-side encryption.',
       'Download your password-protected PDF.'
     ],
     faqs: [
@@ -745,11 +743,11 @@ const TOOL_DEFINITIONS = [
     category: 'PDF Utilities',
     categoryId: 'utilities',
     icon: 'Eye',
-    description: 'Clean, distraction-free browser PDF viewer with zoom, page navigation, and search.',
+    description: 'Browser PDF viewer with zoom and page navigation. Use Search PDF for text searches.',
     synonyms: ['view pdf', 'open pdf', 'read pdf online', 'pdf viewer'],
     accept: '.pdf,application/pdf',
     multiple: false,
-    metaTitle: 'PDF Reader Online – Clean In-Browser PDF Viewer | PDF Toolkit',
+    metaTitle: 'PDF Reader Online – In-Browser PDF Viewer | PDF Toolkit',
     metaDescription: 'Read and view PDF files online in a clean, distraction-free browser reader. Zoom, page jump, and thumbnail navigation without external plugins.',
     h1: 'Online PDF Reader & Viewer',
     howToSteps: [
@@ -772,18 +770,18 @@ const TOOL_DEFINITIONS = [
     category: 'PDF Utilities',
     categoryId: 'utilities',
     icon: 'Info',
-    description: 'Inspect and edit document properties: Title, Author, Subject, Keywords, Creator, and dates.',
+    description: 'Inspect and edit the PDF title, author, subject, and keywords.',
     synonyms: ['pdf properties', 'edit pdf author', 'view pdf info', 'document properties'],
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'PDF Metadata Viewer & Editor Online | PDF Toolkit',
-    metaDescription: 'Inspect, view, and edit PDF metadata online for free. Read or change Title, Author, Subject, Producer, and creation dates right in your browser.',
+    metaDescription: 'Inspect and edit the title, author, subject, and keywords stored in a PDF.',
     h1: 'Inspect and Edit PDF Metadata',
     howToSteps: [
       'Upload your PDF document.',
-      'View existing metadata fields (Title, Author, Subject, Keywords, Creation Date, PDF Version).',
-      'Optionally edit fields or clear sensitive metadata.',
-      'Click "Save Metadata" to download your updated PDF.'
+      'Review the title, author, subject, and keywords.',
+      'Edit those fields or clear their values.',
+      'Click "PDF Metadata Viewer" to download your updated PDF.'
     ],
     faqs: [
       {
@@ -800,22 +798,22 @@ const TOOL_DEFINITIONS = [
     category: 'PDF Utilities',
     categoryId: 'utilities',
     icon: 'GitCompare',
-    description: 'Compare two PDF documents side-by-side to highlight visual and text differences.',
+    description: 'Compare extracted text from two PDFs and check whether their text content differs. This does not compare page visuals or highlight individual changes.',
     synonyms: ['pdf diff', 'compare two pdfs', 'find differences in pdf', 'document comparison'],
     accept: '.pdf,application/pdf',
     multiple: true,
-    metaTitle: 'Compare PDFs Online – Side-by-Side PDF Diff | PDF Toolkit',
-    metaDescription: 'Compare two PDF documents side by side in your browser and review text and visual differences.',
+    metaTitle: 'Compare PDF Text Online – Check Text Differences | PDF Toolkit',
+    metaDescription: 'Compare the extracted text content of two PDF documents in your browser. This tool reports whether text differs; it does not compare page visuals.',
     h1: 'Compare Two PDF Documents',
     howToSteps: [
       'Upload the first document (Document A) and the revised document (Document B).',
-      'Navigate pages synchronously side-by-side.',
-      'Review text diff highlights indicating added or removed wording.'
+      'Start the comparison to extract selectable text from both documents.',
+      'Review whether the extracted text content differs.'
     ],
     faqs: [
       {
-        question: 'How are differences displayed?',
-        answer: 'Documents are shown in twin side-by-side viewports with synchronized scrolling and highlighted text differences.'
+        question: 'What does this comparison check?',
+        answer: 'It reports whether the extracted text differs between the two PDFs. It does not compare page appearance or identify the exact changed words.'
       }
     ],
     related: ['pdf-reader', 'search-pdf', 'pdf-to-text']
@@ -854,18 +852,18 @@ const TOOL_DEFINITIONS = [
     category: 'PDF Utilities',
     categoryId: 'utilities',
     icon: 'ScanText',
-    description: 'Recognize text in scanned PDF pages using browser-based Optical Character Recognition.',
-    synonyms: ['optical character recognition', 'read scanned pdf', 'text from scan', 'make scanned pdf searchable'],
+    description: 'Recognize text in scanned PDF pages and export the result as plain text.',
+    synonyms: ['optical character recognition', 'read scanned pdf', 'text from scan', 'extract scanned text'],
     accept: '.pdf,application/pdf',
     multiple: false,
     metaTitle: 'OCR PDF Online – Browser-Based Text Recognition | PDF Toolkit',
-    metaDescription: 'Run OCR on scanned PDF documents online for free. Extract readable and searchable text from scanned pages using browser-based WebAssembly OCR.',
+    metaDescription: 'Run browser-based OCR on scanned PDF pages and download the recognized text as a plain-text file.',
     h1: 'Optical Character Recognition (OCR) for PDF',
     howToSteps: [
       'Upload your scanned PDF document.',
       'Select OCR language and pages to scan.',
-      'Click "Run OCR" to process character recognition locally.',
-      'Review recognized text, copy to clipboard, or download as searchable output.'
+      'Click "OCR PDF" to process character recognition locally.',
+      'Review or copy the recognized text, or download it as a .txt file.'
     ],
     faqs: [
       {
@@ -892,7 +890,7 @@ const TOOL_DEFINITIONS = [
     howToSteps: [
       'Upload one or more images (JPG, PNG, WebP).',
       'Select output target quality and max dimensions.',
-      'Click "Compress Images".',
+      'Click "Image Compression for PDF".',
       'Download compressed images or proceed directly to convert them to PDF.'
     ],
     faqs: [
@@ -989,7 +987,7 @@ const ADDITIONAL_TOOL_FAQS = {
   'flatten-pdf': [
     {
       question: 'What changes when I flatten a PDF?',
-      answer: 'Flattening applies the available form-field and annotation changes to the saved document. Keep an original copy if you may need to edit the interactive fields later.'
+      answer: 'Supported interactive form fields become non-editable while their current appearances remain. Comments and other annotations are not flattened.'
     }
   ],
   'pdf-to-jpg': [
@@ -1014,6 +1012,10 @@ const ADDITIONAL_TOOL_FAQS = {
     {
       question: 'Can I combine several PNG images into one PDF?',
       answer: 'Yes. Select multiple PNG files, set their order, and create one PDF containing the images.'
+    },
+    {
+      question: 'Will text inside the PNG images be searchable in the PDF?',
+      answer: 'No. The output contains the images as page content; use OCR if you need to recognize text.'
     }
   ],
   'pdf-to-text': [
@@ -1091,7 +1093,7 @@ const ADDITIONAL_TOOL_FAQS = {
   'pdf-reader': [
     {
       question: 'Can I search for text in a PDF?',
-      answer: 'Yes. Use the reader’s search controls to find text in documents that contain a selectable text layer.'
+      answer: 'The reader provides page navigation and zoom controls. Use the separate Search PDF tool to search selectable text.'
     }
   ],
   'pdf-metadata': [
@@ -1103,7 +1105,7 @@ const ADDITIONAL_TOOL_FAQS = {
   'compare-pdfs': [
     {
       question: 'Can I compare two versions of a PDF?',
-      answer: 'Yes. Select both PDF files to view them side by side and inspect detected text differences.'
+      answer: 'Yes. The tool checks whether their extracted text content differs. It does not show both pages side by side or highlight changed text.'
     }
   ],
   'search-pdf': [
