@@ -15,19 +15,17 @@ export const ADSENSE_CONFIG = {
 };
 
 /**
- * Configurable Ad Slot IDs.
- * Note: Real AdSense ad unit slot IDs must be created in the Google AdSense dashboard.
- * Set via environment variables (e.g. VITE_ADSENSE_SLOT_HOME_HERO="1234567890")
- * or directly in this configuration map once created.
+ * Configured AdSense Ad Unit Slot IDs.
+ * Sourced directly from your Google AdSense account (pub-3448484444007213).
  */
 export const AD_SLOTS = {
-  HOMEPAGE_HERO_BELOW: import.meta.env.VITE_ADSENSE_SLOT_HOME_HERO || null,
-  HOMEPAGE_PRE_FOOTER: import.meta.env.VITE_ADSENSE_SLOT_HOME_FOOTER || null,
-  TOOL_PAGE_IN_CONTENT: import.meta.env.VITE_ADSENSE_SLOT_TOOL_CONTENT || null,
-  TOOL_PAGE_POST_DOWNLOAD: import.meta.env.VITE_ADSENSE_SLOT_TOOL_DOWNLOAD || null,
-  BLOG_IN_CONTENT: import.meta.env.VITE_ADSENSE_SLOT_BLOG_CONTENT || null,
-  COMPARE_MID_PAGE: import.meta.env.VITE_ADSENSE_SLOT_COMPARE_MID || null,
-  SITEWIDE_PRE_FOOTER: import.meta.env.VITE_ADSENSE_SLOT_SITE_FOOTER || null
+  HOMEPAGE_HERO_BELOW: import.meta.env.VITE_ADSENSE_SLOT_HOME_HERO || '2552204114',
+  HOMEPAGE_PRE_FOOTER: import.meta.env.VITE_ADSENSE_SLOT_HOME_FOOTER || '8247383929',
+  TOOL_PAGE_IN_CONTENT: import.meta.env.VITE_ADSENSE_SLOT_TOOL_CONTENT || '4986795764',
+  TOOL_PAGE_POST_DOWNLOAD: import.meta.env.VITE_ADSENSE_SLOT_TOOL_DOWNLOAD || '3673714091',
+  BLOG_IN_CONTENT: import.meta.env.VITE_ADSENSE_SLOT_BLOG_CONTENT || '4792575835',
+  COMPARE_MID_PAGE: import.meta.env.VITE_ADSENSE_SLOT_COMPARE_MID || '5788741542',
+  SITEWIDE_PRE_FOOTER: import.meta.env.VITE_ADSENSE_SLOT_SITE_FOOTER || '8247383929'
 };
 
 /**
@@ -36,6 +34,7 @@ export const AD_SLOTS = {
 export const RECOMMENDED_AD_UNITS = [
   {
     name: 'pdf_toolkit_home_hero_below',
+    slotId: '2552204114',
     description: 'Homepage horizontal responsive display banner placed between the hero section and tool categories.',
     format: 'Display Ad (Horizontal / Responsive)',
     suggestedSize: 'Responsive (e.g., 728x90 on Desktop, 320x100 on Mobile)',
@@ -45,6 +44,7 @@ export const RECOMMENDED_AD_UNITS = [
   },
   {
     name: 'pdf_toolkit_tool_in_content',
+    slotId: '4986795764',
     description: 'Contextual responsive ad unit positioned below the tool processing card and above the How-To guide.',
     format: 'Display Ad (Responsive / Square or Horizontal)',
     suggestedSize: 'Responsive (e.g., 728x90 or 300x250)',
@@ -54,6 +54,7 @@ export const RECOMMENDED_AD_UNITS = [
   },
   {
     name: 'pdf_toolkit_tool_post_download',
+    slotId: '3673714091',
     description: 'Contextual ad appearing below the completed result section after user clicks Process/Download.',
     format: 'Display Ad (Responsive Banner)',
     suggestedSize: 'Responsive',
@@ -63,6 +64,7 @@ export const RECOMMENDED_AD_UNITS = [
   },
   {
     name: 'pdf_toolkit_blog_in_content',
+    slotId: '4792575835',
     description: 'In-article native ad unit positioned between tutorial sections.',
     format: 'In-article Ad (Fluid)',
     suggestedSize: 'Fluid / Responsive',
@@ -72,6 +74,7 @@ export const RECOMMENDED_AD_UNITS = [
   },
   {
     name: 'pdf_toolkit_compare_mid_page',
+    slotId: '5788741542',
     description: 'Responsive display banner placed between competitor comparison table and deep-dive analysis.',
     format: 'Display Ad (Horizontal)',
     suggestedSize: 'Responsive',
@@ -81,6 +84,7 @@ export const RECOMMENDED_AD_UNITS = [
   },
   {
     name: 'pdf_toolkit_sitewide_pre_footer',
+    slotId: '8247383929',
     description: 'Non-intrusive sitewide responsive ad placed before the footer.',
     format: 'Display Ad (Horizontal / Responsive)',
     suggestedSize: 'Responsive Banner',
