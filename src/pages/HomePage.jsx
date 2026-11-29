@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, ShieldCheck, Zap, Lock, Sparkles } from 'lucide-react';
 import { CATEGORIES, TOOLS } from '../config/tools';
@@ -6,6 +7,8 @@ import SEOHead from '../components/SEOHead';
 import ResponsiveAd from '../components/ads/ResponsiveAd';
 
 export default function HomePage({ onOpenSearch }) {
+  const [selectedCategory, setSelectedCategory] = useState('all');
+
   const popularShortcuts = [
     { name: 'Merge PDF', slug: 'merge-pdf' },
     { name: 'Split PDF', slug: 'split-pdf' },
@@ -102,10 +105,37 @@ export default function HomePage({ onOpenSearch }) {
         <ResponsiveAd slot="HOMEPAGE_HERO_BELOW" minHeight={90} />
       </div>
 
+      {/* Category Filter Nav Pills (Reference UX) */}
+      <div className="site-container">
+        <nav className="category-filter-nav" aria-label="Tool Categories">
+          <button
+            type="button"
+            className={`filter-pill-btn ${selectedCategory === 'all' ? 'active' : ''}`}
+            onClick={() => setSelectedCategory('all')}
+          >
+            All ({TOOLS.length})
+          </button>
+          {CATEGORIES.map(cat => {
+            const count = TOOLS.filter(t => t.categoryId === cat.id).length;
+            if (count === 0) return null;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                className={`filter-pill-btn ${selectedCategory === cat.id ? 'active' : ''}`}
+                onClick={() => setSelectedCategory(cat.id)}
+              >
+                {cat.name} ({count})
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
       {/* All Tools Section */}
       <main className="tools-section">
         <div className="site-container">
-          {CATEGORIES.map(category => {
+          {(selectedCategory === 'all' ? CATEGORIES : CATEGORIES.filter(c => c.id === selectedCategory)).map(category => {
             const categoryTools = TOOLS.filter(t => t.categoryId === category.id);
             if (categoryTools.length === 0) return null;
 

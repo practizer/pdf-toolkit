@@ -18,7 +18,9 @@ export default function PdfWorkspace({
   optionsPanelContent,
   actionButtonContent,
   historyState = {}, // { canUndo, canRedo, onUndo, onRedo, onReset }
-  activePageRotation = 0
+  activePageRotation = 0,
+  customCenterContent = null,
+  hideToolbar = false
 }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [scale, setScale] = useState(0.95);
@@ -64,82 +66,90 @@ export default function PdfWorkspace({
 
   return (
     <div className="pdf-workspace-container animate-fade-in">
-      {/* Top Workspace Toolbar */}
-      <div className="workspace-toolbar">
-        <div className="toolbar-left">
-          <PdfPageNavigator 
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPageChange={setCurrentPage}
-          />
-        </div>
+      {/* Top Workspace Toolbar (shown when not custom deck) */}
+      {!hideToolbar && (
+        <div className="workspace-toolbar">
+          <div className="toolbar-left">
+            <PdfPageNavigator 
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
+          </div>
 
-        <div className="toolbar-center">
-          <PdfZoomControls 
-            scale={scale}
-            onZoomChange={setScale}
-            onFitWidth={() => setScale(1.1)}
-            onResetZoom={() => setScale(0.95)}
-          />
-        </div>
+          <div className="toolbar-center">
+            <PdfZoomControls 
+              scale={scale}
+              onZoomChange={setScale}
+              onFitWidth={() => setScale(1.1)}
+              onResetZoom={() => setScale(0.95)}
+            />
+          </div>
 
-        <div className="toolbar-right">
-          {historyState.onUndo && (
-            <UndoRedoControls 
-              canUndo={historyState.canUndo}
-              canRedo={historyState.canRedo}
-              onUndo={historyState.onUndo}
-              onRedo={historyState.onRedo}
-              onReset={historyState.onReset}
+          <div className="toolbar-right">
+            {historyState.onUndo && (
+              <UndoRedoControls 
+                canUndo={historyState.canUndo}
+                canRedo={historyState.canRedo}
+                onUndo={historyState.onUndo}
+                onRedo={historyState.onRedo}
+                onReset={historyState.onReset}
+              />
+            )}
+
+            {thumbnails.length > 0 && (
+              <button 
+                type="button" 
+                className={`btn btn-secondary btn-sm toggle-filmstrip-btn ${showThumbnails ? 'active' : ''}`}
+                onClick={() => setShowThumbnails(!showThumbnails)}
+                title="Toggle Page Filmstrip"
+              >
+                {showThumbnails ? 'Hide Pages' : 'Show Pages'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Main Workspace Split Body: Center Stage Viewport + Right Options Sidebar */}
+      <div className="workspace-main-body">
+        {/* Center: Interactive Live Canvas or Custom Deck/Range Viewport */}
+        <div className="workspace-canvas-viewport">
+          {customCenterContent ? customCenterContent : (
+            <PdfInteractiveCanvas 
+              file={file}
+              currentPage={currentPage}
+              scale={scale}
+              pageRotation={activePageRotation}
+              toolSlug={tool.slug}
+              overlayConfig={{
+                ...overlayConfig,
+                pageNumbers: overlayConfig.pageNumbers ? {
+                  ...overlayConfig.pageNumbers,
+                  totalPages
+                } : undefined
+              }}
             />
           )}
-
-          <button 
-            type="button" 
-            className={`btn btn-secondary btn-sm toggle-filmstrip-btn ${showThumbnails ? 'active' : ''}`}
-            onClick={() => setShowThumbnails(!showThumbnails)}
-            title="Toggle Page Filmstrip"
-          >
-            {showThumbnails ? 'Hide Pages' : 'Show Pages'}
-          </button>
         </div>
-      </div>
 
-      {/* Main Workspace Split Body */}
-      <div className="workspace-main-body">
-        {/* Left Side: Options Panel */}
+        {/* Right Side: Options & Action Sidebar */}
         <div className="workspace-options-sidebar">
           <div className="options-sidebar-inner">
             {optionsPanelContent}
-            {actionButtonContent}
+            <div className="options-sidebar-actions-sticky">
+              {actionButtonContent}
+            </div>
           </div>
-        </div>
-
-        {/* Center: Interactive Live Canvas Viewport */}
-        <div className="workspace-canvas-viewport">
-          <PdfInteractiveCanvas 
-            file={file}
-            currentPage={currentPage}
-            scale={scale}
-            pageRotation={activePageRotation}
-            toolSlug={tool.slug}
-            overlayConfig={{
-              ...overlayConfig,
-              pageNumbers: overlayConfig.pageNumbers ? {
-                ...overlayConfig.pageNumbers,
-                totalPages
-              } : undefined
-            }}
-          />
         </div>
       </div>
 
-      {/* Bottom Filmstrip of Page Thumbnails */}
-      {showThumbnails && thumbnails.length > 0 && (
+      {/* Bottom Filmstrip of Page Thumbnails (when applicable) */}
+      {!hideToolbar && showThumbnails && thumbnails.length > 0 && (
         <div className="workspace-filmstrip-section animate-fade-in">
           <div className="filmstrip-header">
             <span className="filmstrip-label">Document Pages ({thumbnails.length})</span>
-            <span className="filmstrip-hint">Click any page to jump to it</span>
+            <span className="filmstrip-hint">Click any page to inspect</span>
           </div>
 
           <div className="filmstrip-scroll-track">

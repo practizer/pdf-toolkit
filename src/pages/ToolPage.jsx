@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
-  AlertTriangle, ArrowRight
+  AlertTriangle, ArrowRight, Info
 } from 'lucide-react';
 import { TOOL_MAP } from '../config/tools';
 import { startPerfTracker } from '../utils/perf';
@@ -14,6 +14,9 @@ import ToolCard from '../components/ToolCard';
 import AdPlacement from '../components/AdPlacement';
 import PdfWorkspace from '../components/workspace/PdfWorkspace';
 import VisualPageSelector from '../components/workspace/VisualPageSelector';
+import PdfFileCardDeck from '../components/workspace/PdfFileCardDeck';
+import PageRangeEditor from '../components/workspace/PageRangeEditor';
+import RangeVisualizer from '../components/workspace/RangeVisualizer';
 import * as pdfEngine from '../services/pdfEngine';
 
 const WORKSPACE_TOOLS = [
@@ -29,7 +32,10 @@ const WORKSPACE_TOOLS = [
   'delete-pdf-pages',
   'extract-pdf-pages',
   'duplicate-pdf-pages',
-  'pdf-reader'
+  'pdf-reader',
+  'merge-pdf',
+  'jpg-to-pdf',
+  'png-to-pdf'
 ];
 
 export default function ToolPage() {
@@ -48,8 +54,17 @@ export default function ToolPage() {
   const [resultBlob, setResultBlob] = useState(null);
   const [resultFilename, setResultFilename] = useState('');
 
+  // Multi-File Card Deck state
+  const [fileThumbnails, setFileThumbnails] = useState({});
+
+  // Split PDF UX state (matching iLovePDF visual custom ranges & modes)
+  const [splitTab, setSplitTab] = useState('range'); // 'range' | 'pages'
+  const [splitRangeMode, setSplitRangeMode] = useState('custom'); // 'custom' | 'fixed'
+  const [splitRanges, setSplitRanges] = useState([{ id: 'range-1', from: 1, to: 1 }]);
+  const [mergeRanges, setMergeRanges] = useState(false);
+  const [fixedPages, setFixedPages] = useState(1);
+
   // Tool Specific Options
-  const [splitMode, setSplitMode] = useState('all'); // 'all' | 'range'
   const [rangeInput, setRangeInput] = useState('');
   const [rotateAngle, setRotateAngle] = useState(90);
   const [duplicateCount] = useState(1);
@@ -150,7 +165,16 @@ export default function ToolPage() {
       URL.revokeObjectURL(stampPreviewUrl);
     }
 
+    Object.values(fileThumbnails).forEach(url => {
+      if (url && typeof url === 'string' && url.startsWith('blob:')) {
+        URL.revokeObjectURL(url);
+      }
+    });
+
     setFiles([]);
+    setFileThumbnails({});
+    setSplitRanges([{ id: 'range-1', from: 1, to: 1 }]);
+    setMergeRanges(false);
     setThumbnails([]);
     setDocTotalPages(1);
     setSelectedPageIndices([]);
@@ -225,6 +249,7 @@ export default function ToolPage() {
           const totalP = result.pageCount || result.thumbnails.length || 1;
           setDocTotalPages(totalP);
           setSelectedPageIndices([]);
+          setSplitRanges([{ id: 'range-1', from: 1, to: totalP }]);
           setIsProcessing(false);
           setStatusMessage('');
 
@@ -268,6 +293,20 @@ export default function ToolPage() {
           // ignore
         }
       }
+    }
+
+    // Multi-file tools: generate first-page previews for each file card
+    if (['merge-pdf', 'jpg-to-pdf', 'png-to-pdf'].includes(tool.slug)) {
+      newFiles.forEach(async (file, idx) => {
+        try {
+          const thumb = await pdfEngine.renderFirstPageThumbnail(file);
+          if (thumb) {
+            setFileThumbnails(prev => ({ ...prev, [file.name]: thumb, [idx]: thumb }));
+          }
+        } catch {
+          // Ignore thumbnail render errors
+        }
+      });
     }
   };
 
@@ -429,13 +468,23 @@ export default function ToolPage() {
           break;
 
         // 2. Split PDF
-        case 'split-pdf':
+        case 'split-pdf': {
           outputBlob = await pdfEngine.splitPdf(primaryFile, {
-            mode: splitMode,
+            splitTab,
+            rangeMode: splitRangeMode,
+            ranges: splitRanges,
+            mergeRanges,
+            fixedPages,
+            mode: splitTab === 'pages' ? 'all' : splitRangeMode,
             rangeString: rangeInput
           }, (p, msg) => { setProgress(p); setStatusMessage(msg); });
-          outName = splitMode === 'all' ? `${baseName}_split_pages.zip` : `${baseName}_split.pdf`;
+
+          const isZip = splitTab === 'pages' || 
+            (!mergeRanges && splitRanges.length > 1) || 
+            (splitRangeMode === 'fixed' && Math.ceil(docTotalPages / (fixedPages || 1)) > 1);
+          outName = isZip ? `${baseName}_split_ranges.zip` : `${baseName}_split.pdf`;
           break;
+        }
 
         // 3. Organize PDF
         case 'organize-pdf': {
@@ -741,15 +790,17 @@ export default function ToolPage() {
 
         {/* Tool Main Workspace Card */}
         <div className="tool-workspace-card">
-          {/* File Upload Area */}
-          <FileUploader 
-            accept={tool.accept}
-            multiple={tool.multiple}
-            files={files}
-            onFilesSelected={handleFilesSelected}
-            onRemoveFile={(idx) => setFiles(files.filter((_, i) => i !== idx))}
-            onReorderFiles={(reordered) => setFiles(reordered)}
-          />
+          {/* File Upload Area (shown before files selected or when result cleared) */}
+          {files.length === 0 && (
+            <FileUploader 
+              accept={tool.accept}
+              multiple={tool.multiple}
+              files={files}
+              onFilesSelected={handleFilesSelected}
+              onRemoveFile={(idx) => setFiles(files.filter((_, i) => i !== idx))}
+              onReorderFiles={(reordered) => setFiles(reordered)}
+            />
+          )}
 
           {/* Interactive Tool-Specific Controls */}
           {files.length > 0 && !resultBlob && (
@@ -760,7 +811,32 @@ export default function ToolPage() {
                 totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
                 thumbnails={thumbnails}
                 selectedPageIndices={selectedPageIndices}
-                onToggleSelectPage={['split-pdf', 'delete-pdf-pages', 'extract-pdf-pages', 'duplicate-pdf-pages', 'rotate-pdf'].includes(tool.slug) ? handleToggleSelectPage : undefined}
+                hideToolbar={['merge-pdf', 'jpg-to-pdf', 'png-to-pdf', 'split-pdf'].includes(tool.slug)}
+                customCenterContent={
+                  ['merge-pdf', 'jpg-to-pdf', 'png-to-pdf'].includes(tool.slug) ? (
+                    <PdfFileCardDeck 
+                      files={files}
+                      fileThumbnails={fileThumbnails}
+                      onReorderFiles={setFiles}
+                      onRemoveFile={(idx) => {
+                        const updated = files.filter((_, i) => i !== idx);
+                        setFiles(updated);
+                      }}
+                      onAddMoreFiles={(incoming) => handleFilesSelected([...files, ...incoming])}
+                      accept={tool.accept}
+                    />
+                  ) : tool.slug === 'split-pdf' ? (
+                    <RangeVisualizer 
+                      thumbnails={thumbnails}
+                      ranges={splitRanges}
+                      rangeMode={splitRangeMode}
+                      fixedPages={fixedPages}
+                      splitTab={splitTab}
+                      totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
+                    />
+                  ) : null
+                }
+                onToggleSelectPage={['delete-pdf-pages', 'extract-pdf-pages', 'duplicate-pdf-pages', 'rotate-pdf'].includes(tool.slug) ? handleToggleSelectPage : undefined}
                 onRotateThumbnailPage={tool.slug === 'organize-pdf' ? handleRotateThumbnailPage : undefined}
                 onDeleteThumbnailPage={tool.slug === 'organize-pdf' ? handleDeleteThumbnailPage : undefined}
                 onDuplicateThumbnailPage={tool.slug === 'organize-pdf' ? handleDuplicateThumbnailPage : undefined}
@@ -1007,36 +1083,63 @@ export default function ToolPage() {
                       </div>
                     )}
 
+                    {/* Merge PDF */}
+                    {tool.slug === 'merge-pdf' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Merge PDF</h4>
+                        <div className="workspace-info-banner">
+                          <Info size={16} />
+                          <span>To change the order of your PDFs, drag and drop the files as you want.</span>
+                        </div>
+                        <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                          Total files to merge: <strong>{files.length}</strong>
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Image to PDF */}
+                    {(tool.slug === 'jpg-to-pdf' || tool.slug === 'png-to-pdf') && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <h4 className="options-group-title">Image to PDF Settings</h4>
+                        <div>
+                          <label className="input-label">Page Orientation</label>
+                          <select className="input-select" value={imgOrientation} onChange={e => setImgOrientation(e.target.value)}>
+                            <option value="auto">Auto (Match image orientation)</option>
+                            <option value="portrait">Portrait</option>
+                            <option value="landscape">Landscape</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="input-label">Page Margin (Points: {imgMargin}pt)</label>
+                          <input 
+                            type="range" 
+                            min="0" 
+                            max="80" 
+                            className="input-range"
+                            value={imgMargin} 
+                            onChange={e => setImgMargin(Number(e.target.value) || 0)} 
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     {/* Split PDF */}
                     {tool.slug === 'split-pdf' && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                         <h4 className="options-group-title">Split Configuration</h4>
-                        <div>
-                          <label className="input-label">Split Mode</label>
-                          <select className="input-select" value={splitMode} onChange={e => setSplitMode(e.target.value)}>
-                            <option value="all">Extract all pages into separate files (ZIP)</option>
-                            <option value="range">Extract custom page range</option>
-                          </select>
-                        </div>
-                        {splitMode === 'range' && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                            <VisualPageSelector 
-                              totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
-                              selectedIndices={selectedPageIndices}
-                              onSelectionChange={handleVisualSelectionChange}
-                            />
-                            <div>
-                              <label className="input-label">Page Range</label>
-                              <input 
-                                type="text" 
-                                className="input-text" 
-                                placeholder="e.g. 1-2, 4" 
-                                value={rangeInput} 
-                                onChange={e => handleRangeInputChange(e.target.value)} 
-                              />
-                            </div>
-                          </div>
-                        )}
+                        <PageRangeEditor 
+                          totalPages={docTotalPages || (thumbnails.length > 0 ? thumbnails.length : 1)}
+                          ranges={splitRanges}
+                          onChangeRanges={setSplitRanges}
+                          mergeRanges={mergeRanges}
+                          onChangeMergeRanges={setMergeRanges}
+                          splitTab={splitTab}
+                          onChangeSplitTab={setSplitTab}
+                          rangeMode={splitRangeMode}
+                          onChangeRangeMode={setSplitRangeMode}
+                          fixedPages={fixedPages}
+                          onChangeFixedPages={setFixedPages}
+                        />
                       </div>
                     )}
 
@@ -1142,18 +1245,15 @@ export default function ToolPage() {
                 }
                 actionButtonContent={
                   tool.slug !== 'pdf-reader' && (
-                    <div className="tool-action-bar" style={{ marginTop: 20 }}>
-                      <button 
-                        type="button" 
-                        className="btn btn-primary btn-lg"
-                        disabled={isProcessing}
-                        onClick={handleExecuteTool}
-                        style={{ width: '100%', justifyContent: 'center' }}
-                      >
-                        <span>Execute {tool.name}</span>
-                        <ArrowRight size={16} />
-                      </button>
-                    </div>
+                    <button 
+                      type="button" 
+                      className="btn btn-primary btn-lg action-btn-full"
+                      disabled={isProcessing || (tool.slug === 'merge-pdf' && files.length < 2)}
+                      onClick={handleExecuteTool}
+                    >
+                      <span>{tool.name}</span>
+                      <ArrowRight size={18} />
+                    </button>
                   )
                 }
               />

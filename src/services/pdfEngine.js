@@ -131,6 +131,43 @@ export async function renderPdfThumbnails(file, maxPages = 40, scale = 0.35, onP
 }
 
 /**
+ * Render single first-page thumbnail for multi-file card decks (Merge PDF, Image to PDF)
+ */
+export async function renderFirstPageThumbnail(file) {
+  if (file.type && file.type.startsWith('image/')) {
+    return URL.createObjectURL(file);
+  }
+  if (!file.type?.includes('pdf') && !file.name.toLowerCase().endsWith('.pdf')) {
+    return null;
+  }
+  let pdfDoc = null;
+  try {
+    const arrayBuffer = await fileToArrayBuffer(file);
+    pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const page = await pdfDoc.getPage(1);
+    const viewport = page.getViewport({ scale: 0.35 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    canvas.width = 0;
+    canvas.height = 0;
+    return blob ? URL.createObjectURL(blob) : null;
+  } catch (err) {
+    console.warn('Could not generate first page thumbnail:', file.name, err);
+    return null;
+  } finally {
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
+    }
+  }
+}
+
+/**
  * 1. Merge multiple PDFs into one
  */
 export async function mergePdfs(files, onProgress) {
@@ -171,7 +208,8 @@ export async function splitPdf(file, options, onProgress) {
   const totalPages = srcPdf.getPageCount();
   const baseName = file.name.replace(/\.[^/.]+$/, "");
 
-  if (options.mode === 'all') {
+  // 1. Pages Mode or 'all' mode: Extract each page as an independent PDF
+  if (options.mode === 'all' || options.splitTab === 'pages') {
     const zip = new JSZip();
     for (let i = 0; i < totalPages; i++) {
       if (onProgress) {
@@ -190,8 +228,6 @@ export async function splitPdf(file, options, onProgress) {
       await yieldToMainThread();
     }
 
-    // Use STORE compression since PDFs are already internally compressed.
-    // This is 10x faster and uses far less CPU!
     const zipBlob = await zip.generateAsync({ 
       type: 'blob', 
       compression: 'STORE' 
@@ -199,21 +235,138 @@ export async function splitPdf(file, options, onProgress) {
 
     tracker.end();
     return zipBlob;
-  } else {
-    const ranges = parsePageRanges(options.rangeString || `1-${totalPages}`, totalPages);
-    const newPdf = await PDFDocument.create();
-    const copiedPages = await newPdf.copyPages(srcPdf, ranges);
-    copiedPages.forEach((p) => newPdf.addPage(p));
-    
+  }
+
+  // 2. Fixed Ranges Mode: Split document into chunks of N pages
+  if (options.rangeMode === 'fixed') {
+    const chunkSize = Math.max(1, parseInt(options.fixedPages, 10) || 1);
+    const chunkCount = Math.ceil(totalPages / chunkSize);
+
+    if (chunkCount === 1) {
+      // Entire doc fits in 1 chunk
+      const newPdf = await PDFDocument.create();
+      const indices = Array.from({ length: totalPages }, (_, i) => i);
+      const copied = await newPdf.copyPages(srcPdf, indices);
+      copied.forEach(p => newPdf.addPage(p));
+      const bytes = await newPdf.save();
+      tracker.end();
+      return new Blob([bytes], { type: 'application/pdf' });
+    }
+
+    const zip = new JSZip();
+    for (let c = 0; c < chunkCount; c++) {
+      const from = c * chunkSize;
+      const to = Math.min(totalPages, (c + 1) * chunkSize);
+      const indices = [];
+      for (let p = from; p < to; p++) indices.push(p);
+
+      if (onProgress) {
+        onProgress(Math.round(((c + 1) / chunkCount) * 85), `Packaging chunk ${c + 1} of ${chunkCount}...`);
+        await yieldToMainThread();
+      }
+
+      const chunkPdf = await PDFDocument.create();
+      const copied = await chunkPdf.copyPages(srcPdf, indices);
+      copied.forEach(p => chunkPdf.addPage(p));
+      const bytes = await chunkPdf.save();
+      zip.file(`${baseName}_part_${c + 1}_p${from + 1}-p${to}.pdf`, bytes);
+    }
+
     if (onProgress) {
-      onProgress(90, 'Serializing split document...');
+      onProgress(92, 'Creating ZIP archive...');
       await yieldToMainThread();
     }
 
-    const bytes = await newPdf.save();
+    const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
     tracker.end();
-    return new Blob([bytes], { type: 'application/pdf' });
+    return zipBlob;
   }
+
+  // 3. Multi-Range Custom Mode (from iLovePDF UX: custom ranges + merge all checkbox)
+  if (Array.isArray(options.ranges) && options.ranges.length > 0) {
+    const validRanges = options.ranges.map(r => {
+      const f = Math.max(1, Math.min(totalPages, parseInt(r.from, 10) || 1));
+      const t = Math.max(f, Math.min(totalPages, parseInt(r.to, 10) || f));
+      return { from: f, to: t };
+    });
+
+    if (options.mergeRanges) {
+      // Merge all specified ranges into one single PDF
+      const mergedPdf = await PDFDocument.create();
+      for (let i = 0; i < validRanges.length; i++) {
+        const { from, to } = validRanges[i];
+        const indices = [];
+        for (let p = from; p <= to; p++) indices.push(p - 1);
+        const copied = await mergedPdf.copyPages(srcPdf, indices);
+        copied.forEach(p => mergedPdf.addPage(p));
+      }
+
+      if (onProgress) {
+        onProgress(90, 'Serializing merged ranges...');
+        await yieldToMainThread();
+      }
+
+      const bytes = await mergedPdf.save();
+      tracker.end();
+      return new Blob([bytes], { type: 'application/pdf' });
+    } else {
+      // If only 1 range, output as a single clean PDF directly
+      if (validRanges.length === 1) {
+        const { from, to } = validRanges[0];
+        const indices = [];
+        for (let p = from; p <= to; p++) indices.push(p - 1);
+        const singleRangePdf = await PDFDocument.create();
+        const copied = await singleRangePdf.copyPages(srcPdf, indices);
+        copied.forEach(p => singleRangePdf.addPage(p));
+        const bytes = await singleRangePdf.save();
+        tracker.end();
+        return new Blob([bytes], { type: 'application/pdf' });
+      }
+
+      // If multiple separate ranges, output into a ZIP archive
+      const zip = new JSZip();
+      for (let i = 0; i < validRanges.length; i++) {
+        const { from, to } = validRanges[i];
+        const indices = [];
+        for (let p = from; p <= to; p++) indices.push(p - 1);
+
+        if (onProgress) {
+          onProgress(Math.round(((i + 1) / validRanges.length) * 85), `Extracting range ${i + 1} (${from}-${to})...`);
+          await yieldToMainThread();
+        }
+
+        const rangePdf = await PDFDocument.create();
+        const copied = await rangePdf.copyPages(srcPdf, indices);
+        copied.forEach(p => rangePdf.addPage(p));
+        const bytes = await rangePdf.save();
+        zip.file(`${baseName}_range_${i + 1}_p${from}-p${to}.pdf`, bytes);
+      }
+
+      if (onProgress) {
+        onProgress(92, 'Packaging ZIP archive...');
+        await yieldToMainThread();
+      }
+
+      const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      tracker.end();
+      return zipBlob;
+    }
+  }
+
+  // 4. Fallback: Parse string range (e.g. "1-3, 5")
+  const ranges = parsePageRanges(options.rangeString || `1-${totalPages}`, totalPages);
+  const newPdf = await PDFDocument.create();
+  const copiedPages = await newPdf.copyPages(srcPdf, ranges);
+  copiedPages.forEach((p) => newPdf.addPage(p));
+  
+  if (onProgress) {
+    onProgress(90, 'Serializing split document...');
+    await yieldToMainThread();
+  }
+
+  const bytes = await newPdf.save();
+  tracker.end();
+  return new Blob([bytes], { type: 'application/pdf' });
 }
 
 /**
