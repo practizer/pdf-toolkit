@@ -1,18 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { FileText, Sun, Moon, Search, Menu, X, ShieldCheck } from 'lucide-react';
+import { Search, Menu, X, ShieldCheck } from 'lucide-react';
 
 export default function Header({ onOpenSearch }) {
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('theme') || 'light';
-  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('theme', theme);
-  }, [theme]);
 
   // Close mobile drawer on navigation without cascading render
   const currentPath = location.pathname;
@@ -22,19 +14,12 @@ export default function Header({ onOpenSearch }) {
     setMobileMenuOpen(false);
   }
 
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  };
-
   return (
     <header className="site-header">
       <div className="site-container header-inner">
         {/* Brand */}
         <Link to="/" className="brand-logo" aria-label="PDF Toolkit Home">
-          <div className="brand-icon">
-            <FileText size={18} strokeWidth={2.2} />
-          </div>
-          <span className="brand-text">PDF Toolkit</span>
+          <img src="/logo-dark.png" alt="PDF Toolkit" className="brand-logo-img" height="34" />
         </Link>
 
         {/* Center Navigation */}
@@ -58,15 +43,6 @@ export default function Header({ onOpenSearch }) {
             <Search size={15} />
             <span className="search-trigger-text">Search tools...</span>
             <kbd className="search-shortcut-key">/</kbd>
-          </button>
-
-          <button 
-            type="button" 
-            className="theme-toggle-btn"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-          >
-            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
           </button>
 
           <button 

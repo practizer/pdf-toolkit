@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ShieldCheck, FileText } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { TOOLS } from '../config/tools';
 
 export default function Footer() {
@@ -24,11 +24,8 @@ export default function Footer() {
         {/* Footer Navigation Columns */}
         <div className="footer-grid">
           <div className="footer-col brand-col">
-            <Link to="/" className="footer-brand">
-              <div className="brand-icon">
-                <FileText size={16} />
-              </div>
-              <span>PDF Toolkit</span>
+            <Link to="/" className="footer-brand" aria-label="PDF Toolkit Home">
+              <img src="/logo-dark.png" alt="PDF Toolkit" className="footer-logo-img" height="38" />
             </Link>
             <p className="footer-tagline">
               Free, fast, and completely private browser-based PDF utilities for students, engineers, and professionals.

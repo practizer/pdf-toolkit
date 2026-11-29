@@ -52,9 +52,9 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>4. Local Storage</h2>
+          <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>4. Local Storage &amp; Cookies</h2>
           <p>
-            We use browser <code>localStorage</code> strictly for persisting your UI appearance preference (such as dark mode versus light mode). No personal data or file history is stored.
+            We do not store tracking cookies or personal profile data. The platform operates permanently in a dark mode interface for optimal readability and eye comfort.
           </p>
         </section>
       </div>
