@@ -1,5 +1,7 @@
+import { useState, useEffect, useRef } from 'react';
 import { Download, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { formatBytes } from '../utils/format';
+import { startPerfTracker } from '../utils/perf';
 
 export default function DownloadButton({
   blob,
@@ -7,19 +9,54 @@ export default function DownloadButton({
   onReset,
   label = 'Download Processed File'
 }) {
+  const [downloadUrl, setDownloadUrl] = useState('');
+  const [downloadState, setDownloadState] = useState('ready'); // 'ready' | 'downloading' | 'completed'
+  const clickThrottleRef = useRef(false);
+
+  // Pre-generate and cache the Object URL as soon as the Blob is ready
+  // This eliminates the synchronous Object URL generation delay on click
+  useEffect(() => {
+    if (!blob) {
+      setDownloadUrl('');
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    setDownloadUrl(url);
+    setDownloadState('ready');
+
+    // Safe memory cleanup: Revoke ONLY when the blob changes or component unmounts,
+    // NEVER prematurely inside a 100ms timeout that aborts or stalls browser downloads
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [blob]);
+
   if (!blob) return null;
 
-  const handleDownload = () => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
+  const handleDownloadClick = (e) => {
+    // Prevent double-click thrashes
+    if (clickThrottleRef.current) {
+      e.preventDefault();
+      return;
+    }
+
+    clickThrottleRef.current = true;
+    const tracker = startPerfTracker('Download Initiation');
+    tracker.mark('User Clicked Download');
+
+    setDownloadState('downloading');
+
+    tracker.mark('Download Triggered');
+    tracker.end();
+
     setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 100);
+      setDownloadState('completed');
+    }, 400);
+
+    setTimeout(() => {
+      clickThrottleRef.current = false;
+    }, 1500);
   };
 
   return (
@@ -33,14 +70,26 @@ export default function DownloadButton({
       </div>
 
       <div className="download-actions-row">
-        <button 
-          type="button" 
+        <a 
+          href={downloadUrl || '#'} 
+          download={filename}
           className="btn btn-primary btn-lg download-main-btn"
-          onClick={handleDownload}
+          onClick={handleDownloadClick}
+          aria-label={`Download ${filename}`}
+          style={{ textDecoration: 'none' }}
         >
-          <Download size={18} />
-          <span>{label}</span>
-        </button>
+          {downloadState === 'completed' ? (
+            <>
+              <CheckCircle2 size={18} />
+              <span>Download Initiated</span>
+            </>
+          ) : (
+            <>
+              <Download size={18} />
+              <span>{downloadState === 'downloading' ? 'Starting Download...' : label}</span>
+            </>
+          )}
+        </a>
 
         {onReset && (
           <button 

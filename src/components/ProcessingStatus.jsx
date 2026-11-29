@@ -1,4 +1,3 @@
-import React from 'react';
 import { Loader2, AlertCircle } from 'lucide-react';
 
 export default function ProcessingStatus({ isProcessing, progress = 0, statusMessage = '', error = '' }) {
@@ -15,6 +14,8 @@ export default function ProcessingStatus({ isProcessing, progress = 0, statusMes
 
   if (!isProcessing) return null;
 
+  const isIndeterminate = progress <= 0;
+
   return (
     <div className="processing-status-wrapper animate-fade-in" role="status" aria-live="polite">
       <div className="status-header">
@@ -22,18 +23,21 @@ export default function ProcessingStatus({ isProcessing, progress = 0, statusMes
           <Loader2 size={16} className="animate-spin status-spinner" />
           <span className="status-message">{statusMessage || 'Processing document locally in browser...'}</span>
         </div>
-        <span className="status-percent">{progress}%</span>
+        {!isIndeterminate && <span className="status-percent">{progress}%</span>}
       </div>
 
       <div className="status-progress-track">
         <div 
           className="status-progress-bar" 
-          style={{ width: `${Math.max(5, Math.min(100, progress))}%` }}
+          style={{ 
+            width: isIndeterminate ? '60%' : `${Math.max(5, Math.min(100, progress))}%`,
+            transition: 'width 250ms ease-out'
+          }}
         />
       </div>
 
       <p className="status-subtext">
-        Processing files in memory. Do not close this window.
+        Processing files in local memory. Do not close this window.
       </p>
     </div>
   );

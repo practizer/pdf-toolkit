@@ -14,15 +14,24 @@ export default function FileUploader({
 }) {
   const [isDragOver, setIsDragOver] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [warningMsg, setWarningMsg] = useState('');
   const fileInputRef = useRef(null);
 
   const handleFiles = (incomingFiles) => {
     setErrorMsg('');
+    setWarningMsg('');
     const validList = [];
     const acceptedExtensions = accept.split(',').map(s => s.trim().toLowerCase());
 
     for (let i = 0; i < incomingFiles.length; i++) {
       const file = incomingFiles[i];
+
+      // Empty file check
+      if (file.size === 0) {
+        setErrorMsg(`"${file.name}" is empty (0 bytes). Please upload a valid document.`);
+        continue;
+      }
+
       const ext = '.' + file.name.split('.').pop().toLowerCase();
       const type = file.type.toLowerCase();
 
@@ -32,12 +41,22 @@ export default function FileUploader({
       );
 
       if (!isAccepted) {
-        setErrorMsg(`Unsupported file type: ${file.name}. Expected ${accept}`);
+        setErrorMsg(`Unsupported file type: ${file.name}. Expected ${accept.replace(/application\/pdf/g, 'PDF')}`);
         continue;
       }
 
       if (file.size > maxSizeBytes) {
         setErrorMsg(`File exceeds ${formatBytes(maxSizeBytes)} limit: ${file.name}`);
+        continue;
+      }
+
+      // Large file warning (informational)
+      if (file.size > 40 * 1024 * 1024) {
+        setWarningMsg(`Large document (${formatBytes(file.size)}) detected. Client-side processing may take a few moments depending on your device.`);
+      }
+
+      // Avoid adding duplicate files to multiple file list
+      if (multiple && files.some(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified)) {
         continue;
       }
 
@@ -144,6 +163,12 @@ export default function FileUploader({
         <div className="uploader-error-banner animate-fade-in" role="alert">
           <AlertCircle size={16} />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {warningMsg && (
+        <div className="uploader-warning-banner animate-fade-in" style={{ padding: '8px 12px', marginTop: 10, borderRadius: 'var(--radius-sm)', background: 'var(--status-warning-bg)', border: '1px solid rgba(245, 158, 11, 0.3)', color: 'var(--status-warning)', fontSize: '0.8125rem' }}>
+          <span>{warningMsg}</span>
         </div>
       )}
 

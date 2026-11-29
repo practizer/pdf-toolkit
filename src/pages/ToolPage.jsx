@@ -4,6 +4,7 @@ import {
   AlertTriangle, ArrowRight, ZoomIn, ZoomOut
 } from 'lucide-react';
 import { TOOL_MAP } from '../config/tools';
+import { startPerfTracker } from '../utils/perf';
 import SEOHead from '../components/SEOHead';
 import Breadcrumbs from '../components/Breadcrumbs';
 import FileUploader from '../components/FileUploader';
@@ -69,8 +70,20 @@ export default function ToolPage() {
   const [isDrawingSig, setIsDrawingSig] = useState(false);
   const readerCanvasRef = useRef(null);
 
+  const thumbnailsRef = useRef([]);
+  useEffect(() => {
+    thumbnailsRef.current = thumbnails;
+  }, [thumbnails]);
+
   // Reset helper
   const resetState = () => {
+    // Clean up previous thumbnail object URLs to prevent memory leaks
+    thumbnailsRef.current.forEach(t => {
+      if (t.thumbnailUrl && t.thumbnailUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(t.thumbnailUrl);
+      }
+    });
+
     setFiles([]);
     setThumbnails([]);
     setSelectedPageIndices([]);
@@ -87,9 +100,16 @@ export default function ToolPage() {
     setStampImageFile(null);
   };
 
-  // Reset when tool changes
+  // Reset when tool changes & clean up on unmount
   useEffect(() => {
     resetState();
+    return () => {
+      thumbnailsRef.current.forEach(t => {
+        if (t.thumbnailUrl && t.thumbnailUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(t.thumbnailUrl);
+        }
+      });
+    };
   }, [toolSlug]);
 
   // If tool does not exist in registry
@@ -109,18 +129,34 @@ export default function ToolPage() {
     setErrorMessage('');
     setResultBlob(null);
 
-    // If PDF and tool benefits from thumbnail view (organize, split, delete, extract, rotate, duplicate, reader)
+    // If PDF and tool benefits from thumbnail view (organize, split, delete, extract, rotate, duplicate, crop)
     if (newFiles.length > 0 && newFiles[0].type.includes('pdf')) {
       const needsThumbnails = ['organize-pdf', 'split-pdf', 'rotate-pdf', 'delete-pdf-pages', 'extract-pdf-pages', 'duplicate-pdf-pages', 'crop-pdf'].includes(tool.slug);
       
       if (needsThumbnails) {
         try {
-          setStatusMessage('Generating page previews...');
-          const result = await pdfEngine.renderPdfThumbnails(newFiles[0], 40);
+          setIsProcessing(true);
+          setProgress(10);
+          setStatusMessage('Generating page previews in browser memory...');
+
+          // Clean up old thumbnail blob URLs
+          thumbnails.forEach(t => {
+            if (t.thumbnailUrl && t.thumbnailUrl.startsWith('blob:')) {
+              URL.revokeObjectURL(t.thumbnailUrl);
+            }
+          });
+
+          const result = await pdfEngine.renderPdfThumbnails(newFiles[0], 40, 0.35, (pct, msg) => {
+            setProgress(pct);
+            setStatusMessage(msg);
+          });
           setThumbnails(result.thumbnails);
           setSelectedPageIndices([]);
+          setIsProcessing(false);
           setStatusMessage('');
         } catch (err) {
+          setIsProcessing(false);
+          setStatusMessage('');
           console.warn('Thumbnail generation skipped:', err);
         }
       }
@@ -248,6 +284,9 @@ export default function ToolPage() {
       setErrorMessage('Please upload a document to proceed.');
       return;
     }
+
+    const tracker = startPerfTracker(tool.name);
+    tracker.mark('Started Operation');
 
     setIsProcessing(true);
     setProgress(10);
@@ -505,10 +544,18 @@ export default function ToolPage() {
       setProgress(100);
       setResultBlob(outputBlob);
       setResultFilename(outName);
+      tracker.mark('Output Generated');
     } catch (err) {
       console.error(err);
-      setErrorMessage(err.message || 'An error occurred during file processing.');
+      let userFriendly = err.message || 'An error occurred during file processing.';
+      if (userFriendly.toLowerCase().includes('encrypt') || userFriendly.toLowerCase().includes('password')) {
+        userFriendly = 'This document is password protected. Please unlock it using the Unlock PDF tool first. Your original file is safe and untouched.';
+      } else if (userFriendly.toLowerCase().includes('structure') || userFriendly.toLowerCase().includes('corrupt') || userFriendly.toLowerCase().includes('formaterror')) {
+        userFriendly = 'The uploaded document appears to be corrupted or not a valid PDF. Your original file is completely safe.';
+      }
+      setErrorMessage(userFriendly);
     } finally {
+      tracker.end();
       setIsProcessing(false);
     }
   };

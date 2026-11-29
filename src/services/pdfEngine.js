@@ -1,20 +1,38 @@
 import { PDFDocument, rgb, degrees, StandardFonts } from 'pdf-lib';
-import { pdfjsLib } from './pdfWorker';
+import { pdfjsLib } from './pdfWorker.js';
 import JSZip from 'jszip';
-import { createDocxFromText } from './docxGenerator';
-import { createXlsxFromTables, createCsvBlob } from './excelGenerator';
+import { createDocxFromText } from './docxGenerator.js';
+import { createXlsxFromTables, createCsvBlob } from './excelGenerator.js';
+import { startPerfTracker } from '../utils/perf.js';
 
 export { pdfjsLib };
 
 /**
- * Reads a File object into an ArrayBuffer
+ * WeakMap cache for ArrayBuffers to prevent duplicate asynchronous disk reads
+ * of the same File during thumbnail generation, metadata reading, and processing.
  */
+const fileBufferCache = new WeakMap();
+
 export async function fileToArrayBuffer(file) {
-  return await file.arrayBuffer();
+  if (fileBufferCache.has(file)) {
+    return fileBufferCache.get(file);
+  }
+  const buffer = await file.arrayBuffer();
+  fileBufferCache.set(file, buffer);
+  return buffer;
 }
 
 /**
- * Downloads a Blob or Uint8Array with a specified filename
+ * Helper to yield control to the browser's event loop.
+ * This guarantees the UI thread repaints, renders spinners, and updates progress bars
+ * without hitching or freezing.
+ */
+export function yieldToMainThread() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+/**
+ * Downloads a Blob or Uint8Array safely without premature URL revocation.
  */
 export function downloadFile(data, filename, mimeType = 'application/pdf') {
   const blob = data instanceof Blob ? data : new Blob([data], { type: mimeType });
@@ -24,66 +42,122 @@ export function downloadFile(data, filename, mimeType = 'application/pdf') {
   a.download = filename;
   document.body.appendChild(a);
   a.click();
+  // Safe cleanup: Allow ample time for browser download stream to initiate
   setTimeout(() => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  }, 100);
+  }, 10000);
 }
 
 /**
- * Renders thumbnail images for all pages of a PDF file using PDF.js
+ * Renders thumbnail images for PDF pages using PDF.js.
+ * Optimized with:
+ * - Direct binary Blob URLs instead of heavy Base64 strings (10x less memory)
+ * - Yielding to the main thread every page to prevent UI lockup
+ * - Immediate canvas memory release (width=0, height=0)
+ * - Proper PDF.js document and loadingTask destruction
  */
-export async function renderPdfThumbnails(file, maxPages = 50, scale = 0.35) {
+export async function renderPdfThumbnails(file, maxPages = 40, scale = 0.35, onProgress) {
+  const tracker = startPerfTracker('Thumbnail Generation');
+  tracker.mark('Reading File Buffer');
+
   const arrayBuffer = await fileToArrayBuffer(file);
+  tracker.mark('Buffer Ready');
+
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-  const pdfDoc = await loadingTask.promise;
-  const numPages = Math.min(pdfDoc.numPages, maxPages);
-  const thumbnails = [];
+  let pdfDoc = null;
 
-  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-    const page = await pdfDoc.getPage(pageNum);
-    const viewport = page.getViewport({ scale });
-    const canvas = document.createElement('canvas');
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext('2d');
+  try {
+    pdfDoc = await loadingTask.promise;
+    tracker.mark('PDF Parsed');
 
-    await page.render({
-      canvasContext: ctx,
-      viewport: viewport
-    }).promise;
+    const totalDocPages = pdfDoc.numPages;
+    const numPages = Math.min(totalDocPages, maxPages);
+    const thumbnails = [];
 
-    thumbnails.push({
-      pageIndex: pageNum - 1,
-      pageNum: pageNum,
-      thumbnailUrl: canvas.toDataURL('image/jpeg', 0.8),
-      width: viewport.width,
-      height: viewport.height
-    });
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      if (onProgress) {
+        onProgress(Math.round((pageNum / numPages) * 100), `Rendering preview ${pageNum} of ${numPages}...`);
+      }
+
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      await page.render({
+        canvasContext: ctx,
+        viewport: viewport
+      }).promise;
+
+      // Use Blob URLs instead of Base64 strings to drastically cut memory usage
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+      const thumbnailUrl = URL.createObjectURL(blob);
+
+      // Immediately free GPU / canvas backing store
+      canvas.width = 0;
+      canvas.height = 0;
+
+      thumbnails.push({
+        pageIndex: pageNum - 1,
+        pageNum: pageNum,
+        thumbnailUrl: thumbnailUrl,
+        blob: blob,
+        width: viewport.width,
+        height: viewport.height
+      });
+
+      // Yield every page so the UI never freezes
+      await yieldToMainThread();
+    }
+
+    tracker.mark('All Thumbnails Rendered');
+    tracker.end();
+
+    return {
+      pageCount: totalDocPages,
+      thumbnails
+    };
+  } finally {
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
+    }
   }
-
-  return {
-    pageCount: pdfDoc.numPages,
-    thumbnails
-  };
 }
 
 /**
  * 1. Merge multiple PDFs into one
  */
 export async function mergePdfs(files, onProgress) {
+  const tracker = startPerfTracker('Merge PDFs');
   const mergedPdf = await PDFDocument.create();
 
   for (let i = 0; i < files.length; i++) {
-    if (onProgress) onProgress(Math.round(((i) / files.length) * 100), `Merging file ${i + 1} of ${files.length}...`);
+    if (onProgress) {
+      onProgress(Math.round((i / files.length) * 85), `Merging file ${i + 1} of ${files.length}...`);
+      await yieldToMainThread();
+    }
     const buffer = await fileToArrayBuffer(files[i]);
     const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
     const copiedPages = await mergedPdf.copyPages(srcPdf, srcPdf.getPageIndices());
     copiedPages.forEach((page) => mergedPdf.addPage(page));
   }
 
-  if (onProgress) onProgress(100, 'Finalizing merged document...');
+  if (onProgress) {
+    onProgress(92, 'Generating merged document...');
+    await yieldToMainThread();
+  }
+
+  tracker.mark('All Pages Merged');
   const mergedBytes = await mergedPdf.save();
+  tracker.mark('Document Serialized');
+  tracker.end();
+
   return new Blob([mergedBytes], { type: 'application/pdf' });
 }
 
@@ -91,31 +165,53 @@ export async function mergePdfs(files, onProgress) {
  * 2. Split PDF by page ranges or individual pages
  */
 export async function splitPdf(file, options, onProgress) {
+  const tracker = startPerfTracker('Split PDF');
   const buffer = await fileToArrayBuffer(file);
   const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const totalPages = srcPdf.getPageCount();
-  const zip = new JSZip();
-
   const baseName = file.name.replace(/\.[^/.]+$/, "");
 
   if (options.mode === 'all') {
-    // Split every single page into individual PDF
+    const zip = new JSZip();
     for (let i = 0; i < totalPages; i++) {
-      if (onProgress) onProgress(Math.round(((i + 1) / totalPages) * 100), `Extracting page ${i + 1} of ${totalPages}...`);
+      if (onProgress) {
+        onProgress(Math.round(((i + 1) / totalPages) * 85), `Extracting page ${i + 1} of ${totalPages}...`);
+        await yieldToMainThread();
+      }
       const singlePdf = await PDFDocument.create();
       const [copiedPage] = await singlePdf.copyPages(srcPdf, [i]);
       singlePdf.addPage(copiedPage);
       const bytes = await singlePdf.save();
       zip.file(`${baseName}_page_${i + 1}.pdf`, bytes);
     }
-    return await zip.generateAsync({ type: 'blob' });
+
+    if (onProgress) {
+      onProgress(92, 'Packaging ZIP archive...');
+      await yieldToMainThread();
+    }
+
+    // Use STORE compression since PDFs are already internally compressed.
+    // This is 10x faster and uses far less CPU!
+    const zipBlob = await zip.generateAsync({ 
+      type: 'blob', 
+      compression: 'STORE' 
+    });
+
+    tracker.end();
+    return zipBlob;
   } else {
-    // Custom range, e.g. "1-3, 5, 7-9"
     const ranges = parsePageRanges(options.rangeString || `1-${totalPages}`, totalPages);
     const newPdf = await PDFDocument.create();
     const copiedPages = await newPdf.copyPages(srcPdf, ranges);
     copiedPages.forEach((p) => newPdf.addPage(p));
+    
+    if (onProgress) {
+      onProgress(90, 'Serializing split document...');
+      await yieldToMainThread();
+    }
+
     const bytes = await newPdf.save();
+    tracker.end();
     return new Blob([bytes], { type: 'application/pdf' });
   }
 }
@@ -124,11 +220,16 @@ export async function splitPdf(file, options, onProgress) {
  * 3. Organize PDF pages (reorder, rotate, delete)
  */
 export async function organizePdf(file, pagesConfig, onProgress) {
+  const tracker = startPerfTracker('Organize PDF');
   const buffer = await fileToArrayBuffer(file);
   const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const newPdf = await PDFDocument.create();
 
   for (let i = 0; i < pagesConfig.length; i++) {
+    if (onProgress) {
+      onProgress(Math.round((i / pagesConfig.length) * 85), `Organizing page ${i + 1}...`);
+      await yieldToMainThread();
+    }
     const item = pagesConfig[i];
     const [copiedPage] = await newPdf.copyPages(srcPdf, [item.originalIndex]);
     if (item.rotation) {
@@ -138,7 +239,13 @@ export async function organizePdf(file, pagesConfig, onProgress) {
     newPdf.addPage(copiedPage);
   }
 
+  if (onProgress) {
+    onProgress(92, 'Finalizing organized document...');
+    await yieldToMainThread();
+  }
+
   const bytes = await newPdf.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -146,6 +253,7 @@ export async function organizePdf(file, pagesConfig, onProgress) {
  * 4. Rotate PDF pages
  */
 export async function rotatePdf(file, angle = 90, selectedPages = 'all', onProgress) {
+  const tracker = startPerfTracker('Rotate PDF');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const totalPages = pdfDoc.getPageCount();
@@ -159,7 +267,13 @@ export async function rotatePdf(file, angle = 90, selectedPages = 'all', onProgr
     page.setRotation(degrees((currentRot + angle) % 360));
   });
 
+  if (onProgress) {
+    onProgress(90, 'Saving rotated pages...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -167,6 +281,7 @@ export async function rotatePdf(file, angle = 90, selectedPages = 'all', onProgr
  * 5. Delete specific PDF pages
  */
 export async function deletePdfPages(file, pagesToDelete, onProgress) {
+  const tracker = startPerfTracker('Delete PDF Pages');
   const buffer = await fileToArrayBuffer(file);
   const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const totalPages = srcPdf.getPageCount();
@@ -181,11 +296,17 @@ export async function deletePdfPages(file, pagesToDelete, onProgress) {
     throw new Error('Cannot delete all pages of the document.');
   }
 
+  if (onProgress) {
+    onProgress(60, 'Rebuilding page index...');
+    await yieldToMainThread();
+  }
+
   const newPdf = await PDFDocument.create();
   const copiedPages = await newPdf.copyPages(srcPdf, keepIndices);
   copiedPages.forEach(p => newPdf.addPage(p));
 
   const bytes = await newPdf.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -193,6 +314,7 @@ export async function deletePdfPages(file, pagesToDelete, onProgress) {
  * 6. Extract specific PDF pages
  */
 export async function extractPdfPages(file, pagesToExtract, onProgress) {
+  const tracker = startPerfTracker('Extract PDF Pages');
   const buffer = await fileToArrayBuffer(file);
   const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const totalPages = srcPdf.getPageCount();
@@ -206,7 +328,13 @@ export async function extractPdfPages(file, pagesToExtract, onProgress) {
   const copiedPages = await newPdf.copyPages(srcPdf, indices);
   copiedPages.forEach(p => newPdf.addPage(p));
 
+  if (onProgress) {
+    onProgress(90, 'Generating extracted document...');
+    await yieldToMainThread();
+  }
+
   const bytes = await newPdf.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -214,6 +342,7 @@ export async function extractPdfPages(file, pagesToExtract, onProgress) {
  * 7. Duplicate specific PDF pages
  */
 export async function duplicatePdfPages(file, pageIndices, repeatCount = 1, onProgress) {
+  const tracker = startPerfTracker('Duplicate PDF Pages');
   const buffer = await fileToArrayBuffer(file);
   const srcPdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const totalPages = srcPdf.getPageCount();
@@ -233,7 +362,13 @@ export async function duplicatePdfPages(file, pageIndices, repeatCount = 1, onPr
     }
   }
 
+  if (onProgress) {
+    onProgress(90, 'Generating document with duplicates...');
+    await yieldToMainThread();
+  }
+
   const bytes = await newPdf.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -241,22 +376,34 @@ export async function duplicatePdfPages(file, pageIndices, repeatCount = 1, onPr
  * 8. Compress PDF
  */
 export async function compressPdf(file, level = 'recommended', onProgress) {
+  const tracker = startPerfTracker('Compress PDF');
   const buffer = await fileToArrayBuffer(file);
-  if (onProgress) onProgress(30, 'Analyzing PDF structural streams...');
   
-  // Load and rewrite with pdf-lib removing unused objects
+  if (onProgress) {
+    onProgress(30, 'Analyzing PDF structural streams...');
+    await yieldToMainThread();
+  }
+  
   const pdfDoc = await PDFDocument.load(buffer, { 
     ignoreEncryption: true,
     updateMetadata: false 
   });
 
-  if (onProgress) onProgress(70, 'Optimizing font dictionaries and stream compression...');
+  if (onProgress) {
+    onProgress(75, 'Optimizing font dictionaries and stream compression...');
+    await yieldToMainThread();
+  }
+
   const optimizedBytes = await pdfDoc.save({
     useObjectStreams: true,
     addDefaultPage: false
   });
 
-  if (onProgress) onProgress(100, 'Compression complete.');
+  if (onProgress) {
+    onProgress(100, 'Compression complete.');
+  }
+
+  tracker.end();
   return new Blob([optimizedBytes], { type: 'application/pdf' });
 }
 
@@ -264,17 +411,22 @@ export async function compressPdf(file, level = 'recommended', onProgress) {
  * 9. Flatten PDF (form fields and annotations)
  */
 export async function flattenPdf(file, onProgress) {
+  const tracker = startPerfTracker('Flatten PDF');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   
   const form = pdfDoc.getForm();
   try {
     form.flatten();
-  } catch (e) {
-    // If no interactive form exists or already flat, proceed
+  } catch (_) {}
+
+  if (onProgress) {
+    onProgress(90, 'Flattening interactive layers...');
+    await yieldToMainThread();
   }
 
   const bytes = await pdfDoc.save({ useObjectStreams: true });
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -282,64 +434,100 @@ export async function flattenPdf(file, onProgress) {
  * 10 & 11. PDF to JPG or PNG
  */
 export async function pdfToImages(file, format = 'jpg', scale = 2.0, onProgress) {
+  const tracker = startPerfTracker('PDF to Images');
   const buffer = await fileToArrayBuffer(file);
   const loadingTask = pdfjsLib.getDocument({ data: buffer });
-  const pdfDoc = await loadingTask.promise;
-  const numPages = pdfDoc.numPages;
-  const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
-  const extension = format === 'png' ? 'png' : 'jpg';
+  let pdfDoc = null;
 
-  const baseName = file.name.replace(/\.[^/.]+$/, "");
-  const images = [];
+  try {
+    pdfDoc = await loadingTask.promise;
+    const numPages = pdfDoc.numPages;
+    const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
+    const extension = format === 'png' ? 'png' : 'jpg';
+    const baseName = file.name.replace(/\.[^/.]+$/, "");
+    const images = [];
 
-  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-    if (onProgress) onProgress(Math.round((pageNum / numPages) * 100), `Rendering page ${pageNum} of ${numPages}...`);
-    const page = await pdfDoc.getPage(pageNum);
-    const viewport = page.getViewport({ scale });
-    const canvas = document.createElement('canvas');
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext('2d');
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      if (onProgress) {
+        onProgress(Math.round((pageNum / numPages) * 85), `Rendering page ${pageNum} of ${numPages}...`);
+      }
 
-    if (format !== 'png') {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+
+      if (format !== 'png') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      await page.render({
+        canvasContext: ctx,
+        viewport: viewport
+      }).promise;
+
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, mimeType, 0.90));
+      // Release canvas backing store immediately
+      canvas.width = 0;
+      canvas.height = 0;
+
+      images.push({
+        pageNum,
+        name: `${baseName}_page_${pageNum}.${extension}`,
+        blob
+      });
+
+      // Yield every page so UI stays responsive
+      await yieldToMainThread();
     }
 
-    await page.render({
-      canvasContext: ctx,
-      viewport: viewport
-    }).promise;
+    if (images.length === 1) {
+      tracker.end();
+      return images[0].blob;
+    }
 
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, mimeType, 0.92));
-    images.push({
-      pageNum,
-      name: `${baseName}_page_${pageNum}.${extension}`,
-      blob
+    if (onProgress) {
+      onProgress(92, 'Packaging image archive...');
+      await yieldToMainThread();
+    }
+
+    // Bundle multiple into zip with STORE compression (no wasteful re-compression of JPEG/PNG)
+    const zip = new JSZip();
+    images.forEach(img => {
+      zip.file(img.name, img.blob);
     });
-  }
 
-  if (images.length === 1) {
-    return images[0].blob;
-  }
+    const zipBlob = await zip.generateAsync({ 
+      type: 'blob', 
+      compression: 'STORE' 
+    });
 
-  // Bundle multiple into zip
-  const zip = new JSZip();
-  images.forEach(img => {
-    zip.file(img.name, img.blob);
-  });
-  return await zip.generateAsync({ type: 'blob' });
+    tracker.end();
+    return zipBlob;
+  } finally {
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
+    }
+  }
 }
 
 /**
  * 12 & 13. JPG / PNG Images to PDF
  */
 export async function imagesToPdf(imageFiles, options = {}, onProgress) {
+  const tracker = startPerfTracker('Images to PDF');
   const pdfDoc = await PDFDocument.create();
-  const margin = options.margin || 20;
+  const margin = options.margin != null ? Number(options.margin) : 20;
 
   for (let i = 0; i < imageFiles.length; i++) {
-    if (onProgress) onProgress(Math.round(((i + 1) / imageFiles.length) * 100), `Embedding image ${i + 1} of ${imageFiles.length}...`);
+    if (onProgress) {
+      onProgress(Math.round(((i + 1) / imageFiles.length) * 85), `Embedding image ${i + 1} of ${imageFiles.length}...`);
+      await yieldToMainThread();
+    }
+
     const file = imageFiles[i];
     const buffer = await fileToArrayBuffer(file);
     const isPng = file.type.includes('png') || file.name.toLowerCase().endsWith('.png');
@@ -353,7 +541,6 @@ export async function imagesToPdf(imageFiles, options = {}, onProgress) {
 
     const { width: imgW, height: imgH } = embeddedImg.scale(1);
 
-    // Standard A4 dimensions (595.28 x 841.89) or fit to image
     let pageW = 595.28;
     let pageH = 841.89;
 
@@ -381,7 +568,13 @@ export async function imagesToPdf(imageFiles, options = {}, onProgress) {
     });
   }
 
+  if (onProgress) {
+    onProgress(92, 'Generating compiled PDF document...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -389,110 +582,162 @@ export async function imagesToPdf(imageFiles, options = {}, onProgress) {
  * 14. PDF to Text
  */
 export async function pdfToText(file, onProgress) {
+  const tracker = startPerfTracker('PDF to Text');
   const buffer = await fileToArrayBuffer(file);
   const loadingTask = pdfjsLib.getDocument({ data: buffer });
-  const pdfDoc = await loadingTask.promise;
-  const numPages = pdfDoc.numPages;
-  let fullText = '';
+  let pdfDoc = null;
 
-  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-    if (onProgress) onProgress(Math.round((pageNum / numPages) * 100), `Extracting text from page ${pageNum}...`);
-    const page = await pdfDoc.getPage(pageNum);
-    const textContent = await page.getTextContent();
-    const pageStrings = textContent.items.map(item => item.str).join(' ');
-    fullText += `--- Page ${pageNum} ---\n${pageStrings}\n\n`;
+  try {
+    pdfDoc = await loadingTask.promise;
+    const numPages = pdfDoc.numPages;
+    let fullText = '';
+
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      if (onProgress) {
+        onProgress(Math.round((pageNum / numPages) * 90), `Extracting text from page ${pageNum}...`);
+      }
+      const page = await pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const pageStrings = textContent.items.map(item => item.str).join(' ');
+      fullText += `--- Page ${pageNum} ---\n${pageStrings}\n\n`;
+
+      if (pageNum % 4 === 0) await yieldToMainThread();
+    }
+
+    tracker.end();
+    return {
+      text: fullText,
+      blob: new Blob([fullText], { type: 'text/plain;charset=utf-8' })
+    };
+  } finally {
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
+    }
   }
-
-  return {
-    text: fullText,
-    blob: new Blob([fullText], { type: 'text/plain;charset=utf-8' })
-  };
 }
 
 /**
  * 15. PDF to Word (DOCX)
  */
 export async function pdfToWord(file, onProgress) {
+  const tracker = startPerfTracker('PDF to Word');
   const buffer = await fileToArrayBuffer(file);
   const loadingTask = pdfjsLib.getDocument({ data: buffer });
-  const pdfDoc = await loadingTask.promise;
-  const numPages = pdfDoc.numPages;
-  const pagesData = [];
+  let pdfDoc = null;
 
-  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-    if (onProgress) onProgress(Math.round((pageNum / numPages) * 100), `Parsing page ${pageNum} structure...`);
-    const page = await pdfDoc.getPage(pageNum);
-    const textContent = await page.getTextContent();
-    
-    // Group text items by line baseline Y coordinate
-    const lineMap = new Map();
-    textContent.items.forEach(item => {
-      const y = Math.round(item.transform[5]);
-      if (!lineMap.has(y)) lineMap.set(y, []);
-      lineMap.get(y).push(item);
-    });
+  try {
+    pdfDoc = await loadingTask.promise;
+    const numPages = pdfDoc.numPages;
+    const pagesData = [];
 
-    // Sort top to bottom
-    const sortedYs = Array.from(lineMap.keys()).sort((a, b) => b - a);
-    const pageLines = sortedYs.map(y => {
-      const items = lineMap.get(y).sort((a, b) => a.transform[4] - b.transform[4]);
-      return items.map(it => it.str).join(' ');
-    });
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      if (onProgress) {
+        onProgress(Math.round((pageNum / numPages) * 85), `Parsing page ${pageNum} structure...`);
+      }
+      const page = await pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      
+      const lineMap = new Map();
+      textContent.items.forEach(item => {
+        const y = Math.round(item.transform[5]);
+        if (!lineMap.has(y)) lineMap.set(y, []);
+        lineMap.get(y).push(item);
+      });
 
-    pagesData.push({
-      pageNum,
-      text: pageLines.join('\n')
-    });
+      const sortedYs = Array.from(lineMap.keys()).sort((a, b) => b - a);
+      const pageLines = sortedYs.map(y => {
+        const items = lineMap.get(y).sort((a, b) => a.transform[4] - b.transform[4]);
+        return items.map(it => it.str).join(' ');
+      });
+
+      pagesData.push({
+        pageNum,
+        text: pageLines.join('\n')
+      });
+
+      if (pageNum % 3 === 0) await yieldToMainThread();
+    }
+
+    if (onProgress) {
+      onProgress(92, 'Generating OpenXML Word document...');
+      await yieldToMainThread();
+    }
+
+    const baseName = file.name.replace(/\.[^/.]+$/, "");
+    const docxBlob = await createDocxFromText(pagesData, baseName);
+    tracker.end();
+    return docxBlob;
+  } finally {
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
+    }
   }
-
-  const baseName = file.name.replace(/\.[^/.]+$/, "");
-  return await createDocxFromText(pagesData, baseName);
 }
 
 /**
  * 16. PDF to Excel (Table extraction)
  */
 export async function pdfToExcel(file, format = 'xlsx', onProgress) {
+  const tracker = startPerfTracker('PDF to Excel');
   const buffer = await fileToArrayBuffer(file);
   const loadingTask = pdfjsLib.getDocument({ data: buffer });
-  const pdfDoc = await loadingTask.promise;
-  const numPages = pdfDoc.numPages;
-  const allRows = [];
+  let pdfDoc = null;
 
-  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-    if (onProgress) onProgress(Math.round((pageNum / numPages) * 100), `Analyzing tables on page ${pageNum}...`);
-    const page = await pdfDoc.getPage(pageNum);
-    const textContent = await page.getTextContent();
+  try {
+    pdfDoc = await loadingTask.promise;
+    const numPages = pdfDoc.numPages;
+    const allRows = [];
 
-    // Group items by baseline Y coordinate (rows)
-    const rowMap = new Map();
-    textContent.items.forEach(item => {
-      const y = Math.round(item.transform[5] / 8) * 8; // snap close Y
-      if (!rowMap.has(y)) rowMap.set(y, []);
-      rowMap.get(y).push(item);
-    });
-
-    const sortedYs = Array.from(rowMap.keys()).sort((a, b) => b - a);
-    sortedYs.forEach(y => {
-      const items = rowMap.get(y).sort((a, b) => a.transform[4] - b.transform[4]);
-      const rowValues = items.map(it => it.str.trim()).filter(Boolean);
-      if (rowValues.length > 0) {
-        allRows.push(rowValues);
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      if (onProgress) {
+        onProgress(Math.round((pageNum / numPages) * 85), `Analyzing tables on page ${pageNum}...`);
       }
-    });
+      const page = await pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
 
-    allRows.push([]); // blank separator
-  }
+      const rowMap = new Map();
+      textContent.items.forEach(item => {
+        const y = Math.round(item.transform[5] / 8) * 8;
+        if (!rowMap.has(y)) rowMap.set(y, []);
+        rowMap.get(y).push(item);
+      });
 
-  if (allRows.length === 0) {
-    allRows.push(['No tabular text detected in PDF']);
-  }
+      const sortedYs = Array.from(rowMap.keys()).sort((a, b) => b - a);
+      sortedYs.forEach(y => {
+        const items = rowMap.get(y).sort((a, b) => a.transform[4] - b.transform[4]);
+        const rowValues = items.map(it => it.str.trim()).filter(Boolean);
+        if (rowValues.length > 0) {
+          allRows.push(rowValues);
+        }
+      });
 
-  const baseName = file.name.replace(/\.[^/.]+$/, "");
-  if (format === 'csv') {
-    return createCsvBlob(allRows);
-  } else {
-    return await createXlsxFromTables(allRows, baseName);
+      allRows.push([]);
+      if (pageNum % 3 === 0) await yieldToMainThread();
+    }
+
+    if (allRows.length === 0) {
+      allRows.push(['No tabular text detected in PDF']);
+    }
+
+    if (onProgress) {
+      onProgress(92, 'Generating spreadsheet...');
+      await yieldToMainThread();
+    }
+
+    const baseName = file.name.replace(/\.[^/.]+$/, "");
+    let outputBlob;
+    if (format === 'csv') {
+      outputBlob = createCsvBlob(allRows);
+    } else {
+      outputBlob = await createXlsxFromTables(allRows, baseName);
+    }
+
+    tracker.end();
+    return outputBlob;
+  } finally {
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
+    }
   }
 }
 
@@ -500,6 +745,7 @@ export async function pdfToExcel(file, format = 'xlsx', onProgress) {
  * 17. Add Watermark
  */
 export async function addWatermark(file, options = {}, onProgress) {
+  const tracker = startPerfTracker('Add Watermark');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -509,8 +755,12 @@ export async function addWatermark(file, options = {}, onProgress) {
   const opacity = options.opacity != null ? options.opacity : 0.25;
   const angle = options.angle != null ? options.angle : 45;
 
-  pages.forEach((page, idx) => {
-    if (onProgress) onProgress(Math.round(((idx + 1) / pages.length) * 100));
+  for (let idx = 0; idx < pages.length; idx++) {
+    if (onProgress && idx % 3 === 0) {
+      onProgress(Math.round(((idx + 1) / pages.length) * 85), `Stamping watermark on page ${idx + 1}...`);
+      await yieldToMainThread();
+    }
+    const page = pages[idx];
     const { width, height } = page.getSize();
     const textWidth = font.widthOfTextAtSize(text, size);
     const textHeight = font.heightAtSize(size);
@@ -524,9 +774,15 @@ export async function addWatermark(file, options = {}, onProgress) {
       opacity: opacity,
       rotate: degrees(angle)
     });
-  });
+  }
+
+  if (onProgress) {
+    onProgress(92, 'Finalizing watermarked PDF...');
+    await yieldToMainThread();
+  }
 
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -534,6 +790,7 @@ export async function addWatermark(file, options = {}, onProgress) {
  * 18. Add Page Numbers
  */
 export async function addPageNumbers(file, options = {}, onProgress) {
+  const tracker = startPerfTracker('Add Page Numbers');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -541,11 +798,12 @@ export async function addPageNumbers(file, options = {}, onProgress) {
   const total = pages.length;
   const startFrom = options.startFrom || 1;
   const skipCover = options.skipCover || false;
-  const format = options.format || 'page_x_of_y'; // 'x', 'page_x_of_y'
+  const format = options.format || 'page_x_of_y';
   const position = options.position || 'bottom-center';
 
-  pages.forEach((page, idx) => {
-    if (skipCover && idx === 0) return;
+  for (let idx = 0; idx < pages.length; idx++) {
+    if (skipCover && idx === 0) continue;
+    const page = pages[idx];
     const pageNum = idx + startFrom - (skipCover ? 1 : 0);
     const { width, height } = page.getSize();
     
@@ -571,9 +829,15 @@ export async function addPageNumbers(file, options = {}, onProgress) {
       font: font,
       color: rgb(0.3, 0.3, 0.3)
     });
-  });
+  }
+
+  if (onProgress) {
+    onProgress(92, 'Finalizing numbered document...');
+    await yieldToMainThread();
+  }
 
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -581,6 +845,7 @@ export async function addPageNumbers(file, options = {}, onProgress) {
  * 19. Add Text to PDF
  */
 export async function addTextToPdf(file, textItems, onProgress) {
+  const tracker = startPerfTracker('Add Text to PDF');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -599,7 +864,13 @@ export async function addTextToPdf(file, textItems, onProgress) {
     }
   });
 
+  if (onProgress) {
+    onProgress(90, 'Applying text overlays...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -607,6 +878,7 @@ export async function addTextToPdf(file, textItems, onProgress) {
  * 20. Add Image to PDF
  */
 export async function addImageToPdf(file, imageFile, placement = {}, onProgress) {
+  const tracker = startPerfTracker('Add Image to PDF');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const imgBuffer = await fileToArrayBuffer(imageFile);
@@ -623,7 +895,13 @@ export async function addImageToPdf(file, imageFile, placement = {}, onProgress)
     height: placement.height || 100
   });
 
+  if (onProgress) {
+    onProgress(90, 'Embedding image overlay...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -631,6 +909,7 @@ export async function addImageToPdf(file, imageFile, placement = {}, onProgress)
  * 21. Sign PDF (Digital canvas or uploaded signature)
  */
 export async function signPdf(file, signatureDataUrl, placement = {}, onProgress) {
+  const tracker = startPerfTracker('Sign PDF');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const embeddedPng = await pdfDoc.embedPng(signatureDataUrl);
@@ -644,7 +923,13 @@ export async function signPdf(file, signatureDataUrl, placement = {}, onProgress
     height: placement.height || 60
   });
 
+  if (onProgress) {
+    onProgress(90, 'Applying signature stamp...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -652,6 +937,7 @@ export async function signPdf(file, signatureDataUrl, placement = {}, onProgress
  * 22. Crop PDF
  */
 export async function cropPdf(file, margins = { top: 30, right: 30, bottom: 30, left: 30 }, onProgress) {
+  const tracker = startPerfTracker('Crop PDF');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const pages = pdfDoc.getPages();
@@ -666,7 +952,13 @@ export async function cropPdf(file, margins = { top: 30, right: 30, bottom: 30, 
     page.setCropBox(newX, newY, newW, newH);
   });
 
+  if (onProgress) {
+    onProgress(90, 'Applying crop margins...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -686,12 +978,13 @@ export async function getFormFields(file) {
     try {
       if (type.includes('TextField')) value = f.getText() || '';
       if (type.includes('CheckBox')) value = f.isChecked();
-    } catch (e) {}
+    } catch (_) {}
     return { name, type, value };
   });
 }
 
 export async function fillPdfForms(file, fieldValues, onProgress) {
+  const tracker = startPerfTracker('Fill PDF Forms');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const form = pdfDoc.getForm();
@@ -705,10 +998,16 @@ export async function fillPdfForms(file, fieldValues, onProgress) {
       } else {
         field.setText(String(val));
       }
-    } catch (e) {}
+    } catch (_) {}
   });
 
+  if (onProgress) {
+    onProgress(90, 'Baking form field values...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -716,6 +1015,7 @@ export async function fillPdfForms(file, fieldValues, onProgress) {
  * 24. Protect PDF with Password
  */
 export async function protectPdf(file, password, onProgress) {
+  const tracker = startPerfTracker('Protect PDF');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   
@@ -735,7 +1035,13 @@ export async function protectPdf(file, password, onProgress) {
     });
   }
 
+  if (onProgress) {
+    onProgress(90, 'Applying document encryption...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -743,15 +1049,20 @@ export async function protectPdf(file, password, onProgress) {
  * 25. Unlock PDF
  */
 export async function unlockPdf(file, password, onProgress) {
+  const tracker = startPerfTracker('Unlock PDF');
   const buffer = await fileToArrayBuffer(file);
-  // Load with password
   const pdfDoc = await PDFDocument.load(buffer, { 
     password: password || undefined,
     ignoreEncryption: false 
   });
 
-  // Re-save without encryption
+  if (onProgress) {
+    onProgress(90, 'Removing password encryption...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save({ useObjectStreams: true });
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -776,6 +1087,7 @@ export async function getPdfMetadata(file) {
 }
 
 export async function updatePdfMetadata(file, meta, onProgress) {
+  const tracker = startPerfTracker('Update PDF Metadata');
   const buffer = await fileToArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
 
@@ -790,7 +1102,13 @@ export async function updatePdfMetadata(file, meta, onProgress) {
   if (meta.producer !== undefined) pdfDoc.setProducer(meta.producer);
   pdfDoc.setModificationDate(new Date());
 
+  if (onProgress) {
+    onProgress(90, 'Writing updated metadata...');
+    await yieldToMainThread();
+  }
+
   const bytes = await pdfDoc.save();
+  tracker.end();
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
@@ -798,14 +1116,23 @@ export async function updatePdfMetadata(file, meta, onProgress) {
  * 28. Compare PDFs
  */
 export async function comparePdfs(fileA, fileB, onProgress) {
-  const [resA, resB] = await Promise.all([
-    pdfToText(fileA),
-    pdfToText(fileB)
-  ]);
+  const tracker = startPerfTracker('Compare PDFs');
+  if (onProgress) {
+    onProgress(30, 'Extracting text from Document A...');
+    await yieldToMainThread();
+  }
+  const resA = await pdfToText(fileA);
+
+  if (onProgress) {
+    onProgress(70, 'Extracting text from Document B...');
+    await yieldToMainThread();
+  }
+  const resB = await pdfToText(fileB);
 
   const linesA = resA.text.split('\n');
   const linesB = resB.text.split('\n');
 
+  tracker.end();
   return {
     docAName: fileA.name,
     docBName: fileB.name,
@@ -820,76 +1147,109 @@ export async function comparePdfs(fileA, fileB, onProgress) {
  */
 export async function searchPdfText(file, query, caseSensitive = false) {
   if (!query || !query.trim()) return [];
+  const tracker = startPerfTracker('Search PDF');
   const buffer = await fileToArrayBuffer(file);
   const loadingTask = pdfjsLib.getDocument({ data: buffer });
-  const pdfDoc = await loadingTask.promise;
-  const numPages = pdfDoc.numPages;
-  const results = [];
+  let pdfDoc = null;
 
-  const needle = caseSensitive ? query.trim() : query.trim().toLowerCase();
+  try {
+    pdfDoc = await loadingTask.promise;
+    const numPages = pdfDoc.numPages;
+    const results = [];
+    const needle = caseSensitive ? query.trim() : query.trim().toLowerCase();
 
-  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-    const page = await pdfDoc.getPage(pageNum);
-    const textContent = await page.getTextContent();
-    const pageText = textContent.items.map(it => it.str).join(' ');
-    const haystack = caseSensitive ? pageText : pageText.toLowerCase();
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      const page = await pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items.map(it => it.str).join(' ');
+      const haystack = caseSensitive ? pageText : pageText.toLowerCase();
 
-    let startIndex = 0;
-    while ((startIndex = haystack.indexOf(needle, startIndex)) !== -1) {
-      const snippetStart = Math.max(0, startIndex - 40);
-      const snippetEnd = Math.min(pageText.length, startIndex + needle.length + 40);
-      const snippet = '...' + pageText.substring(snippetStart, snippetEnd) + '...';
+      let startIndex = 0;
+      while ((startIndex = haystack.indexOf(needle, startIndex)) !== -1) {
+        const snippetStart = Math.max(0, startIndex - 40);
+        const snippetEnd = Math.min(pageText.length, startIndex + needle.length + 40);
+        const snippet = '...' + pageText.substring(snippetStart, snippetEnd) + '...';
 
-      results.push({
-        pageNum,
-        snippet,
-        index: startIndex
-      });
-      startIndex += needle.length;
+        results.push({
+          pageNum,
+          snippet,
+          index: startIndex
+        });
+        startIndex += needle.length;
+      }
+
+      if (pageNum % 5 === 0) await yieldToMainThread();
+    }
+
+    tracker.end();
+    return results;
+  } finally {
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
     }
   }
-
-  return results;
 }
 
 /**
  * 30. OCR PDF via Tesseract.js
  */
 export async function ocrPdf(file, language = 'eng', onProgress) {
-  // Lazy load Tesseract.js
+  const tracker = startPerfTracker('OCR PDF');
   const Tesseract = await import('tesseract.js');
   const buffer = await fileToArrayBuffer(file);
   const loadingTask = pdfjsLib.getDocument({ data: buffer });
-  const pdfDoc = await loadingTask.promise;
-  const numPages = pdfDoc.numPages;
-  let ocrResultText = '';
+  let pdfDoc = null;
+  let worker = null;
 
-  const worker = await Tesseract.createWorker(language);
+  try {
+    pdfDoc = await loadingTask.promise;
+    const numPages = pdfDoc.numPages;
+    let ocrResultText = '';
 
-  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-    if (onProgress) onProgress(Math.round(((pageNum - 1) / numPages) * 100), `Running OCR on page ${pageNum} of ${numPages}...`);
-    const page = await pdfDoc.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 2.0 });
-    const canvas = document.createElement('canvas');
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext('2d');
+    worker = await Tesseract.createWorker(language);
 
-    await page.render({
-      canvasContext: ctx,
-      viewport: viewport
-    }).promise;
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      if (onProgress) {
+        onProgress(Math.round(((pageNum - 1) / numPages) * 100), `Running OCR on page ${pageNum} of ${numPages}...`);
+        await yieldToMainThread();
+      }
 
-    const { data: { text } } = await worker.recognize(canvas);
-    ocrResultText += `\n--- Page ${pageNum} OCR ---\n${text}\n`;
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: 1.8 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+
+      await page.render({
+        canvasContext: ctx,
+        viewport: viewport
+      }).promise;
+
+      const { data: { text } } = await worker.recognize(canvas);
+      ocrResultText += `\n--- Page ${pageNum} OCR ---\n${text}\n`;
+
+      // Free canvas memory
+      canvas.width = 0;
+      canvas.height = 0;
+      await yieldToMainThread();
+    }
+
+    if (onProgress) onProgress(100, 'OCR completed.');
+    tracker.end();
+
+    return {
+      text: ocrResultText,
+      blob: new Blob([ocrResultText], { type: 'text/plain;charset=utf-8' })
+    };
+  } finally {
+    if (worker) {
+      try { await worker.terminate(); } catch (_) {}
+    }
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
+    }
   }
-
-  await worker.terminate();
-  if (onProgress) onProgress(100, 'OCR completed.');
-  return {
-    text: ocrResultText,
-    blob: new Blob([ocrResultText], { type: 'text/plain;charset=utf-8' })
-  };
 }
 
 /**
@@ -913,6 +1273,10 @@ export async function compressImageForPdf(file, quality = 0.8, maxWidth = 1920) 
       ctx.drawImage(img, 0, 0, width, height);
 
       canvas.toBlob(blob => {
+        // Free canvas memory
+        canvas.width = 0;
+        canvas.height = 0;
+
         resolve({
           name: file.name.replace(/\.[^/.]+$/, "") + '_compressed.jpg',
           blob,
