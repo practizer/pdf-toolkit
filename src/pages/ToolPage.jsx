@@ -1402,12 +1402,15 @@ export default function ToolPage() {
 
           {/* Download & Reset Result */}
           {resultBlob && (
-            <DownloadButton 
-              blob={resultBlob}
-              filename={resultFilename}
-              onReset={resetState}
-              label={`Download ${tool.name} Result`}
-            />
+            <>
+              <DownloadButton 
+                blob={resultBlob}
+                filename={resultFilename}
+                onReset={resetState}
+                label={`Download ${tool.name} Result`}
+              />
+              <AdPlacement position="post-download" />
+            </>
           )}
 
           {/* Extracted Text Preview (for PDF to Text / OCR) */}

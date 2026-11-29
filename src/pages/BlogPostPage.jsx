@@ -4,6 +4,7 @@ import { Clock, Calendar, ArrowRight, HelpCircle, Zap } from 'lucide-react';
 import { BLOG_ARTICLES } from '../config/blogArticles';
 import Breadcrumbs from '../components/Breadcrumbs';
 import SEOHead from '../components/SEOHead';
+import InArticleAd from '../components/ads/InArticleAd';
 
 export default function BlogPostPage() {
   const { articleSlug } = useParams();
@@ -131,12 +132,18 @@ export default function BlogPostPage() {
       {/* Main Body Content */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 28, marginBottom: 40 }}>
         {article.sections.map((sec, idx) => (
-          <section key={idx} className="card">
-            <h2 style={{ fontSize: '1.3rem', marginBottom: 14 }}>{sec.heading}</h2>
-            <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7, fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
-              {sec.content}
-            </div>
-          </section>
+          <React.Fragment key={idx}>
+            <section className="card">
+              <h2 style={{ fontSize: '1.3rem', marginBottom: 14 }}>{sec.heading}</h2>
+              <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7, fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
+                {sec.content}
+              </div>
+            </section>
+            {/* Non-intrusive In-Article Ad after Section 1 */}
+            {idx === 0 && article.sections.length > 1 && (
+              <InArticleAd slot="BLOG_IN_CONTENT" minHeight={120} />
+            )}
+          </React.Fragment>
         ))}
       </div>
 

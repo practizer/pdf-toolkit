@@ -4,6 +4,7 @@ import { ShieldCheck, Check, X, ArrowRight, HelpCircle } from 'lucide-react';
 import { COMPARISONS } from '../config/comparisons';
 import Breadcrumbs from '../components/Breadcrumbs';
 import SEOHead from '../components/SEOHead';
+import ResponsiveAd from '../components/ads/ResponsiveAd';
 
 export default function ComparePage() {
   const { competitorSlug } = useParams();
@@ -145,6 +146,9 @@ export default function ComparePage() {
           </table>
         </div>
       </section>
+
+      {/* Non-intrusive Mid-Page Responsive Ad */}
+      <ResponsiveAd slot="COMPARE_MID_PAGE" minHeight={90} />
 
       {/* Deep-Dive Sections */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24, marginBottom: 40 }}>

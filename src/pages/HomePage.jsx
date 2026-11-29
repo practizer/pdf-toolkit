@@ -3,6 +3,7 @@ import { Search, ShieldCheck, Zap, Lock, Sparkles } from 'lucide-react';
 import { CATEGORIES, TOOLS } from '../config/tools';
 import ToolCard from '../components/ToolCard';
 import SEOHead from '../components/SEOHead';
+import ResponsiveAd from '../components/ads/ResponsiveAd';
 
 export default function HomePage({ onOpenSearch }) {
   const popularShortcuts = [
@@ -96,6 +97,11 @@ export default function HomePage({ onOpenSearch }) {
         </div>
       </section>
 
+      {/* Non-intrusive Responsive Ad: Below Hero */}
+      <div className="site-container">
+        <ResponsiveAd slot="HOMEPAGE_HERO_BELOW" minHeight={90} />
+      </div>
+
       {/* All Tools Section */}
       <main className="tools-section">
         <div className="site-container">
@@ -147,6 +153,11 @@ export default function HomePage({ onOpenSearch }) {
           </div>
         </div>
       </section>
+
+      {/* Non-intrusive Responsive Ad: Pre-Footer */}
+      <div className="site-container">
+        <ResponsiveAd slot="HOMEPAGE_PRE_FOOTER" minHeight={90} />
+      </div>
     </div>
   );
 }
